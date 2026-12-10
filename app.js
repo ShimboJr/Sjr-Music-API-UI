@@ -8,8 +8,12 @@
    Matches the SJR_BUILD_VERSION in sw.js.
    Visible in the browser console to confirm which
    version Vercel is currently serving.               */
-const SJR_BUILD_VERSION = '2026-10-30-v3';
+const SJR_BUILD_VERSION = '2026-12-10-v4-brand-upgrade';
 console.log('SJrMusic Build:', SJR_BUILD_VERSION);
+
+/* Canonical brand emblem used across cover-art fallbacks, Media Session, and toasts */
+const BRAND_LOGO_ICON = 'icons/sjr-logo-icon.svg?v=4';
+const BRAND_ART_FALLBACK_HTML = `<div class="card-art-fallback"><img src="${BRAND_LOGO_ICON}" alt="SJr Music" class="card-art-fallback-logo" loading="lazy" /></div>`;
 
 const API_URL = 'https://sjr-music-api-gold.vercel.app/music';
 
@@ -147,8 +151,30 @@ window.addEventListener('DOMContentLoaded', () => {
     input.addEventListener('keydown', e => { if (e.key === 'Enter') runSearch(); });
   });
 
-  /* Download + tag-chip – event delegation on the grid container */
+  /* Keyboard shortcut: press '/' anywhere outside an input to focus Search */
+  document.addEventListener('keydown', e => {
+    if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey) return;
+    const tag = document.activeElement?.tagName;
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || document.activeElement?.isContentEditable) return;
+    e.preventDefault();
+    searchTitleEl.focus();
+    document.getElementById('search-section')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  });
+
+  /* Cover-art play/pause overlay + download + tag-chip delegation on resultsGrid */
   resultsGrid.addEventListener('click', e => {
+    /* Cover art Play/Pause toggle */
+    const playOverlay = e.target.closest('.card-art-play-btn');
+    if (playOverlay) {
+      const card = playOverlay.closest('.song-card');
+      const audio = card?.querySelector('audio.card-audio');
+      if (audio) {
+        if (audio.paused) audio.play().catch(err => console.warn('[CardPlay] blocked:', err));
+        else audio.pause();
+      }
+      return;
+    }
+
     /* Download */
     const btn = e.target.closest('.btn-download');
     if (btn && btn.dataset.url) {
@@ -197,8 +223,19 @@ window.addEventListener('DOMContentLoaded', () => {
     recentFilterInput.focus();
   });
 
-  /* Tag-chip delegation for the recent grid */
+  /* Cover-art play/pause overlay + download + tag-chip delegation for the recent grid */
   recentGrid.addEventListener('click', e => {
+    const playOverlay = e.target.closest('.card-art-play-btn');
+    if (playOverlay) {
+      const card = playOverlay.closest('.song-card');
+      const audio = card?.querySelector('audio.card-audio');
+      if (audio) {
+        if (audio.paused) audio.play().catch(err => console.warn('[CardPlay] blocked:', err));
+        else audio.pause();
+      }
+      return;
+    }
+
     const btn = e.target.closest('.btn-download');
     if (btn && btn.dataset.url) {
       downloadSong(btn.dataset.url, btn.dataset.filename || 'song.mp3', btn);
@@ -252,6 +289,10 @@ async function fetchCatalogue() {
 
   if (!data) {
     console.error('Direct fetch and all proxies failed:', lastErr);
+    const navCountEl = document.getElementById('navCatalogueCount');
+    const navPillEl = document.getElementById('navCataloguePill');
+    if (navCountEl) navCountEl.textContent = 'Offline';
+    if (navPillEl) navPillEl.classList.remove('is-live');
     showState('error');
     return;
   }
@@ -261,11 +302,25 @@ async function fetchCatalogue() {
     s => s.title && s.title.trim() !== ''
   );
 
+  const navCountEl = document.getElementById('navCatalogueCount');
+  const navPillEl = document.getElementById('navCataloguePill');
+  if (navCountEl) navCountEl.textContent = `${allSongs.length.toLocaleString()} Tracks Live`;
+  if (navPillEl) navPillEl.classList.add('is-live');
+
   showState('idle');
-  setStatus(`Catalogue loaded — ${allSongs.length} songs available. Use the search above to find your music.`);
+  setStatus(`Catalogue loaded — ${allSongs.length.toLocaleString()} songs available. Use the search above to find your music.`);
 
   /* Populate the Recently Released section */
   renderRecentSection();
+
+  /* Handle PWA home-screen shortcut (/?action=shuffle) */
+  try {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('action') === 'shuffle') {
+      document.getElementById('shuffleBtn')?.click();
+      window.history.replaceState({}, '', window.location.pathname);
+    }
+  } catch { /* non-fatal */ }
 }
 
 
@@ -408,9 +463,9 @@ function buildRecentGrid(songs) {
            alt="${escAttr(song.title)} cover art"
            class="card-art"
            loading="lazy"
-           onerror="this.outerHTML='<div class=card-art-fallback><i class=\\'bi bi-music-note-beamed\\'></i></div>'"
+           onerror="this.outerHTML='<div class=card-art-fallback><img src=\\'${BRAND_LOGO_ICON}\\' alt=\\'SJr Music\\' class=\\'card-art-fallback-logo\\' /></div>'"
          />`
-      : `<div class="card-art-fallback"><i class="bi bi-music-note-beamed"></i></div>`;
+      : BRAND_ART_FALLBACK_HTML;
 
     const featuringChips = (song.featuring || '')
       .split(/,|&|\bfeat\.?\b|\bft\.?\b/i)
@@ -468,6 +523,10 @@ function buildRecentGrid(songs) {
     /* NEW badge on every recent card */
     const newBadge = `<span class="recent-new-badge"><i class="bi bi-lightning-charge-fill me-1"></i>NEW</span>`;
 
+    const playOverlayHTML = hasAudio
+      ? `<button type="button" class="card-art-play-btn" aria-label="Play ${escAttr(song.title)}" title="Play / Pause"><i class="bi bi-play-fill"></i></button>`
+      : '';
+
     const cardEl = document.createElement('div');
     cardEl.className = 'song-card';
     cardEl.style.animationDelay = `${Math.min(idx * 0.04, 0.5)}s`;
@@ -477,10 +536,11 @@ function buildRecentGrid(songs) {
       ${newBadge}
       <div class="card-art-wrap">
         ${artHTML}
+        ${playOverlayHTML}
       </div>
       <div class="card-body">
         <h2 class="card-heading">
-          <i class="bi bi-download me-2 card-heading-icon"></i>${escHtml(song.artist)} – ${escHtml(song.title)}
+          <i class="bi bi-music-note-beamed me-1 card-heading-icon"></i>${escHtml(song.artist)} – ${escHtml(song.title)}
         </h2>
         <ul class="detail-list">
           ${rows}
@@ -646,9 +706,9 @@ function renderResults(songs, query = {}) {
            alt="${escAttr(song.title)} cover art"
            class="card-art"
            loading="lazy"
-           onerror="this.outerHTML='<div class=card-art-fallback><i class=\\'bi bi-music-note-beamed\\'></i></div>'"
+           onerror="this.outerHTML='<div class=card-art-fallback><img src=\\'${BRAND_LOGO_ICON}\\' alt=\\'SJr Music\\' class=\\'card-art-fallback-logo\\' /></div>'"
          />`
-      : `<div class="card-art-fallback"><i class="bi bi-music-note-beamed"></i></div>`;
+      : BRAND_ART_FALLBACK_HTML;
 
     /* ── Detail rows — only render a row if value exists ── */
 
@@ -710,6 +770,10 @@ function renderResults(songs, query = {}) {
       : '';
 
     /* ── Build card as a real DOM element so we can grab the audio node ── */
+    const playOverlayHTML = hasAudio
+      ? `<button type="button" class="card-art-play-btn" aria-label="Play ${escAttr(song.title)}" title="Play / Pause"><i class="bi bi-play-fill"></i></button>`
+      : '';
+
     const cardEl = document.createElement('div');
     cardEl.className = 'song-card';
     cardEl.style.animationDelay = `${Math.min(idx * 0.05, 0.5)}s`;
@@ -718,10 +782,11 @@ function renderResults(songs, query = {}) {
       <div class="card-num" data-num="${idx + 1}">${idx + 1}</div>
       <div class="card-art-wrap">
         ${artHTML}
+        ${playOverlayHTML}
       </div>
       <div class="card-body">
         <h2 class="card-heading">
-          <i class="bi bi-download me-2 card-heading-icon"></i>${escHtml(song.artist)} – ${escHtml(song.title)}
+          <i class="bi bi-music-note-beamed me-1 card-heading-icon"></i>${escHtml(song.artist)} – ${escHtml(song.title)}
         </h2>
         <ul class="detail-list">
           ${rows}
@@ -854,6 +919,8 @@ function wireAudioAutoplay(audioNodes, songs = []) {
         card.classList.remove('now-playing');
         const badge = card.querySelector('.card-num');
         if (badge) badge.innerHTML = badge.dataset.num;
+        const playBtnIcon = card.querySelector('.card-art-play-btn i');
+        if (playBtnIcon) playBtnIcon.className = 'bi bi-play-fill';
       });
     });
 
@@ -863,6 +930,8 @@ function wireAudioAutoplay(audioNodes, songs = []) {
     const card = grid.querySelector(`.song-card[data-card-index="${cardIndex}"]`);
     if (!card) return;
     card.classList.add('now-playing');
+    const playBtnIcon = card.querySelector('.card-art-play-btn i');
+    if (playBtnIcon) playBtnIcon.className = 'bi bi-pause-fill';
     const badge = card.querySelector('.card-num');
     if (badge) badge.innerHTML = `
       <span class="now-playing-badge">
@@ -1476,7 +1545,10 @@ function updateMediaSessionMeta(song) {
         { src: song.songArt, sizes: '384x384', type: 'image/jpeg' },
         { src: song.songArt, sizes: '512x512', type: 'image/jpeg' },
       ]
-      : [],
+      : [
+        { src: 'icons/icon-192.png?v=4', sizes: '192x192', type: 'image/png' },
+        { src: 'icons/icon-512.png?v=4', sizes: '512x512', type: 'image/png' },
+      ],
   });
 }
 
@@ -2199,7 +2271,8 @@ async function downloadSong(url, filename, btn) {
     if (!badge) {
       badge = document.createElement('div');
       badge.className = 'fav-offline-badge';
-      cardEl.appendChild(badge);
+      const host = cardEl.querySelector('.card-art-wrap') || cardEl;
+      host.appendChild(badge);
     }
     badge.className = 'fav-offline-badge';
     if (status === 'pending') {
@@ -2533,9 +2606,9 @@ async function downloadSong(url, filename, btn) {
              alt="${escAttr(song.title)} cover art"
              class="card-art"
              loading="lazy"
-             onerror="this.outerHTML='<div class=card-art-fallback><i class=\\'bi bi-music-note-beamed\\'></i></div>'"
+             onerror="this.outerHTML='<div class=card-art-fallback><img src=\\'${BRAND_LOGO_ICON}\\' alt=\\'SJr Music\\' class=\\'card-art-fallback-logo\\' /></div>'"
            />`
-        : `<div class="card-art-fallback"><i class="bi bi-music-note-beamed"></i></div>`;
+        : BRAND_ART_FALLBACK_HTML;
 
       /* ── Featuring chips ── */
       const featuringChips = (song.featuring || '')
@@ -2593,6 +2666,10 @@ async function downloadSong(url, filename, btn) {
            </button>`
         : '';
 
+      const playOverlayHTML = hasAudio
+        ? `<button type="button" class="card-art-play-btn" aria-label="Play ${escAttr(song.title)}" title="Play / Pause"><i class="bi bi-play-fill"></i></button>`
+        : '';
+
       const cardEl = document.createElement('div');
       cardEl.className = 'song-card';
       cardEl.style.animationDelay = `${Math.min(idx * 0.05, 0.5)}s`;
@@ -2602,10 +2679,11 @@ async function downloadSong(url, filename, btn) {
         <div class="card-num" data-num="${idx + 1}">${idx + 1}</div>
         <div class="card-art-wrap">
           ${artHTML}
+          ${playOverlayHTML}
         </div>
         <div class="card-body">
           <h2 class="card-heading">
-            <i class="bi bi-download me-2 card-heading-icon"></i>${escHtml(song.artist)} – ${escHtml(song.title)}
+            <i class="bi bi-music-note-beamed me-1 card-heading-icon"></i>${escHtml(song.artist)} – ${escHtml(song.title)}
           </h2>
           <ul class="detail-list">
             ${rows}
@@ -3542,8 +3620,9 @@ async function downloadSong(url, filename, btn) {
     updateToast.setAttribute('role', 'alert');
     updateToast.setAttribute('aria-live', 'polite');
     updateToast.innerHTML = `
+      <img src="${BRAND_LOGO_ICON}" alt="" class="pwa-update-toast-logo" />
       <div class="pwa-update-toast-text">
-        <strong>SJrMusic has been updated!</strong><br>
+        <strong>SJr Music updated!</strong><br>
         A new version is ready — refresh to get the latest.
       </div>
       <button class="btn-pwa-update" id="pwaUpdateBtn">Refresh</button>`;
@@ -3934,5 +4013,188 @@ async function downloadSong(url, filename, btn) {
   };
 
   console.info('[OfflineSync] fetch patched for offline play-count queuing.');
+
+})();
+
+
+/* =====================================================
+   FLOATING GLASS NOW-PLAYING DOCK  (UI/UX)
+
+   Self-contained persistent mini-player bar anchored at the
+   bottom of the viewport while any song is active.
+   Delegates transport directly to pbState, playPreviousSong(),
+   and playNextSong() — zero duplication of playback logic.
+   ===================================================== */
+
+(function initNowPlayingDock() {
+  const dock = document.getElementById('nowPlayingDock');
+  const artEl = document.getElementById('npArt');
+  const titleEl = document.getElementById('npTitle');
+  const artistEl = document.getElementById('npArtist');
+  const playPauseBtn = document.getElementById('npPlayPauseBtn');
+  const playPauseIcon = document.getElementById('npPlayPauseIcon');
+  const prevBtn = document.getElementById('npPrevBtn');
+  const nextBtn = document.getElementById('npNextBtn');
+  const jumpBtn = document.getElementById('npJumpBtn');
+  const closeBtn = document.getElementById('npCloseBtn');
+  const progressTrack = document.getElementById('npProgressTrack');
+  const progressFill = document.getElementById('npProgressFill');
+  const currentTimeEl = document.getElementById('npCurrentTime');
+  const durationEl = document.getElementById('npDuration');
+
+  if (!dock || !playPauseBtn) return;
+
+  function formatTime(secs) {
+    if (!isFinite(secs) || secs < 0) return '0:00';
+    const m = Math.floor(secs / 60);
+    const s = Math.floor(secs % 60);
+    return `${m}:${s < 10 ? '0' : ''}${s}`;
+  }
+
+  function getActiveAudio() {
+    return pbState.nodes[pbState.index] || null;
+  }
+
+  function showDock() {
+    dock.classList.add('np-visible');
+    dock.removeAttribute('aria-hidden');
+    document.body.classList.add('has-now-playing');
+  }
+
+  function hideDock() {
+    dock.classList.remove('np-visible', 'np-playing');
+    dock.setAttribute('aria-hidden', 'true');
+    document.body.classList.remove('has-now-playing');
+  }
+
+  function syncDockMeta(song) {
+    if (!song) return;
+    titleEl.textContent = song.title || 'Unknown Title';
+    artistEl.textContent = song.artist || 'Unknown Artist';
+    const hasArt = song.songArt && song.songArt.trim() !== '' &&
+      !(song.songArt.includes('/video/upload/') && !song.songArt.match(/\.(jpg|jpeg|png|webp|gif)$/i));
+    artEl.src = hasArt ? song.songArt : BRAND_LOGO_ICON;
+    artEl.onerror = () => { artEl.onerror = null; artEl.src = BRAND_LOGO_ICON; };
+  }
+
+  function syncDockProgress(audio) {
+    if (!audio) return;
+    const dur = isFinite(audio.duration) && audio.duration > 0 ? audio.duration : 0;
+    const cur = isFinite(audio.currentTime) ? audio.currentTime : 0;
+    const pct = dur > 0 ? Math.min(100, (cur / dur) * 100) : 0;
+    progressFill.style.width = `${pct}%`;
+    progressTrack.setAttribute('aria-valuenow', String(Math.round(pct)));
+    currentTimeEl.textContent = formatTime(cur);
+    durationEl.textContent = formatTime(dur);
+  }
+
+  function syncPlayState(isPlaying) {
+    dock.classList.toggle('np-playing', isPlaying);
+    playPauseIcon.className = isPlaying ? 'bi bi-pause-fill' : 'bi bi-play-fill';
+    playPauseBtn.setAttribute('aria-label', isPlaying ? 'Pause' : 'Play');
+  }
+
+  /* Capture-phase media listeners on document catch all card <audio> nodes */
+  document.addEventListener('play', (e) => {
+    const audio = e.target;
+    if (!audio || !audio.classList?.contains('card-audio')) return;
+
+    /* Run after wireAudioAutoplay updates pbState on the same event tick */
+    queueMicrotask(() => {
+      const song = pbState.queue[pbState.index];
+      const activeAudio = getActiveAudio() || audio;
+      if (song) syncDockMeta(song);
+      syncDockProgress(activeAudio);
+      syncPlayState(true);
+      showDock();
+    });
+  }, true);
+
+  document.addEventListener('pause', (e) => {
+    const audio = e.target;
+    if (!audio || !audio.classList?.contains('card-audio')) return;
+
+    setTimeout(() => {
+      /* Stay in 'playing' if another node (e.g. crossfade) is actively playing */
+      for (const node of globalAudioRegistry) {
+        if (!node.paused) { syncPlayState(true); return; }
+      }
+      syncPlayState(false);
+    }, 30);
+  }, true);
+
+  document.addEventListener('timeupdate', (e) => {
+    const audio = e.target;
+    if (!audio || audio !== getActiveAudio()) return;
+    syncDockProgress(audio);
+  }, true);
+
+  document.addEventListener('loadedmetadata', (e) => {
+    const audio = e.target;
+    if (!audio || audio !== getActiveAudio()) return;
+    syncDockProgress(audio);
+  }, true);
+
+  /* Transport actions */
+  playPauseBtn.addEventListener('click', () => {
+    const audio = getActiveAudio();
+    if (!audio) return;
+    if (audio.paused) {
+      audio.play().catch(err => console.warn('[Dock] play blocked:', err));
+    } else {
+      audio.pause();
+    }
+  });
+
+  prevBtn.addEventListener('click', () => playPreviousSong());
+  nextBtn.addEventListener('click', () => {
+    if (!playbackQueueFinished) playNextSong();
+  });
+
+  /* Click to jump smoothly to the currently-playing card */
+  jumpBtn.addEventListener('click', () => {
+    const audio = getActiveAudio();
+    if (!audio) return;
+    const ci = audio.dataset.cardIndex;
+    const isRecent = String(ci).startsWith('recent-');
+    if (isRecent) expandRecentSection();
+    const grid = isRecent ? recentGrid : resultsGrid;
+    const card = grid.querySelector(`.song-card[data-card-index="${ci}"]`);
+    if (card) card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  });
+
+  /* Close dock & pause active playback */
+  closeBtn.addEventListener('click', () => {
+    const audio = getActiveAudio();
+    if (audio && !audio.paused) audio.pause();
+    hideDock();
+  });
+
+  /* Click-to-seek on the top progress track */
+  progressTrack.addEventListener('click', (e) => {
+    const audio = getActiveAudio();
+    if (!audio || !isFinite(audio.duration) || audio.duration <= 0) return;
+    const rect = progressTrack.getBoundingClientRect();
+    const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+    _beginIntentionalTransition();
+    audio.currentTime = ratio * audio.duration;
+    syncDockProgress(audio);
+  });
+
+  progressTrack.addEventListener('keydown', (e) => {
+    const audio = getActiveAudio();
+    if (!audio || !isFinite(audio.duration) || audio.duration <= 0) return;
+    if (e.key === 'ArrowRight') {
+      e.preventDefault();
+      _beginIntentionalTransition();
+      audio.currentTime = Math.min(audio.duration, audio.currentTime + 5);
+      syncDockProgress(audio);
+    } else if (e.key === 'ArrowLeft') {
+      e.preventDefault();
+      _beginIntentionalTransition();
+      audio.currentTime = Math.max(0, audio.currentTime - 5);
+      syncDockProgress(audio);
+    }
+  });
 
 })();

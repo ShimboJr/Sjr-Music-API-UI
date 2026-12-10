@@ -1,35 +1,53 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="48" height="48" aria-label="SJrMusic logo">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="SJr Music Mark">
   <defs>
-    <linearGradient id="hNoteG" x1="0%" y1="0%" x2="100%" y2="100%">
+    <linearGradient id="mkNote" x1="15%" y1="0%" x2="85%" y2="100%">
       <stop offset="0%" stop-color="#ffffff"/>
-      <stop offset="100%" stop-color="#e2d9ff"/>
+      <stop offset="60%" stop-color="#f3ecff"/>
+      <stop offset="100%" stop-color="#c4b5fd"/>
     </linearGradient>
-    <linearGradient id="hGoldG" x1="0%" y1="0%" x2="0%" y2="100%">
+    <linearGradient id="mkGold" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#fef3b8"/>
+      <stop offset="35%" stop-color="#f7c948"/>
+      <stop offset="75%" stop-color="#e09b1a"/>
+      <stop offset="100%" stop-color="#b46909"/>
+    </linearGradient>
+    <linearGradient id="mkBand" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#b96d08"/>
+      <stop offset="45%" stop-color="#fff0a8"/>
+      <stop offset="100%" stop-color="#b46909"/>
+    </linearGradient>
+    <linearGradient id="mkWave" x1="0%" y1="0%" x2="0%" y2="100%">
       <stop offset="0%" stop-color="#fde68a"/>
-      <stop offset="50%" stop-color="#f0b429"/>
-      <stop offset="100%" stop-color="#d97706"/>
+      <stop offset="60%" stop-color="#c084fc"/>
+      <stop offset="100%" stop-color="#7c3aed" stop-opacity="0.35"/>
     </linearGradient>
   </defs>
 
-  <!-- Note head -->
-  <ellipse cx="18.5" cy="35.5" rx="8.5" ry="5.5"
-    fill="url(#hNoteG)" transform="rotate(-22, 18.5, 35.5)"/>
+  <g transform="translate(0, 2)">
+    <!-- Sculpted Note -->
+    <path d="M 30.2,46.2 L 30.2,26.8 C 30.2,25.5 31.1,24.8 32.4,24.8 L 33.4,24.8 C 34.7,24.8 35.5,25.5 35.5,26.8 L 35.5,45.0 C 35.5,49.8 31.8,53.6 26.3,54.8 C 19.6,56.3 13.8,53.6 12.8,49.2 C 11.8,44.7 15.9,40.1 22.3,38.8 C 25.6,38.0 28.5,38.5 30.2,39.7 Z"
+          fill="url(#mkNote)"/>
+    <!-- Vinyl center accent -->
+    <ellipse cx="22.9" cy="46.9" rx="3.3" ry="2.0" transform="rotate(-14, 22.9, 46.9)" fill="#140c29" fill-opacity="0.9"/>
+    <ellipse cx="22.9" cy="46.9" rx="1.4" ry="0.9" transform="rotate(-14, 22.9, 46.9)" fill="url(#mkGold)"/>
 
-  <!-- Stem -->
-  <rect x="25.5" y="15.5" width="3" height="21" rx="1.5"
-    fill="url(#hNoteG)"/>
+    <!-- Radiating Acoustic Waves -->
+    <path d="M 40.0,32.0 C 43.3,35.0 43.3,40.3 40.0,43.3"
+          fill="none" stroke="url(#mkWave)" stroke-width="2.1" stroke-linecap="round"/>
+    <path d="M 44.8,28.7 C 49.8,33.5 49.8,41.8 44.8,46.6"
+          fill="none" stroke="url(#mkWave)" stroke-width="1.8" stroke-linecap="round" opacity="0.78"/>
 
-  <!-- Crown body -->
-  <path d="M 16,19 L 16,9.5 L 21,14 L 27,8 L 33,14 L 38,9.5 L 38,19 Z"
-    fill="url(#hGoldG)"/>
+    <!-- Sculpted Royal Crown -->
+    <path d="M 21.1,25.0 C 20.5,19.8 19.6,15.5 18.3,12.6 C 22.8,15.0 25.7,17.3 27.8,18.8 C 29.9,15.4 31.7,11.4 32.9,8.1 C 34.1,11.4 35.9,15.4 38.0,18.8 C 40.1,17.3 43.0,15.0 47.5,12.6 C 46.2,15.5 45.3,19.8 44.7,25.0 Z"
+          fill="url(#mkGold)"/>
+    <!-- Crown base band -->
+    <path d="M 20.1,24.6 Q 32.9,22.8 45.7,24.6 L 45.1,27.7 Q 32.9,26.1 20.7,27.7 Z"
+          fill="url(#mkBand)"/>
 
-  <!-- Crown base band -->
-  <rect x="15" y="17.5" width="24" height="3.5" rx="1.75"
-    fill="#d97706"/>
-
-  <!-- Crown gems -->
-  <circle cx="27" cy="8" r="2.2" fill="#fff" opacity="0.95"/>
-  <circle cx="27" cy="8" r="1.3" fill="#f0b429"/>
-  <circle cx="16" cy="9.5" r="1.6" fill="#fff" opacity="0.9"/>
-  <circle cx="38" cy="9.5" r="1.6" fill="#fff" opacity="0.9"/>
+    <!-- Crown peak finials -->
+    <path d="M 32.9,4.8 L 33.7,6.8 L 35.7,7.6 L 33.7,8.4 L 32.9,10.4 L 32.1,8.4 L 30.1,7.6 L 32.1,6.8 Z" fill="#fffbeb"/>
+    <circle cx="32.9" cy="7.6" r="0.9" fill="#f7c948"/>
+    <circle cx="18.2" cy="12.0" r="1.6" fill="#fffbeb"/>
+    <circle cx="47.6" cy="12.0" r="1.6" fill="#fffbeb"/>
+  </g>
 </svg>

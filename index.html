@@ -3,7 +3,7 @@
 
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>SJr Music – Discover &amp; Stream</title>
   <meta name="description"
     content="Search and stream thousands of songs by title, artist or album. Powered by the SJr Music API." />
@@ -11,8 +11,8 @@
   <!-- PWA Manifest -->
   <link rel="manifest" href="manifest.json" />
 
-  <!-- Theme colour (browser chrome, Android, PWA title bar) -->
-  <meta name="theme-color" content="#7c3aed" />
+  <!-- Theme colour (seamless dark obsidian browser chrome / PWA title bar) -->
+  <meta name="theme-color" content="#0a0816" />
 
   <!-- Android / Chrome -->
   <meta name="mobile-web-app-capable" content="yes" />
@@ -20,18 +20,19 @@
   <!-- iOS Safari -->
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="apple-mobile-web-app-title" content="SJrMusic" />
-  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
+  <meta name="apple-mobile-web-app-title" content="SJr Music" />
+  <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png?v=4" />
 
-  <!-- Favicon — SVG (modern browsers) + PNG fallback -->
-  <link rel="icon" type="image/svg+xml" href="icons/crown-note-logo.svg" />
-  <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png" />
-  <link rel="icon" type="image/png" sizes="512x512" href="icons/icon-512.png" />
+  <!-- Favicon — Canonical SVG (modern browsers) + crisp PNG fallbacks -->
+  <link rel="icon" type="image/svg+xml" href="icons/sjr-logo-icon.svg?v=4" />
+  <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png?v=4" />
+  <link rel="icon" type="image/png" sizes="512x512" href="icons/icon-512.png?v=4" />
 
-  <!-- Google Fonts -->
+  <!-- Google Fonts: Plus Jakarta Sans (Display/Brand) + Inter (UI) -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap"
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap"
     rel="stylesheet" />
 
   <!-- Bootstrap 5 -->
@@ -46,56 +47,57 @@
 
 <body>
 
-  <!-- ───────────── HERO / HEADER ───────────── -->
-  <header class="site-header">
-    <div class="header-bg-blur"></div>
-    <div class="container position-relative">
-      <div class="text-center py-5">
-        <div class="logo-wrap mb-3">
-          <!-- Crown Note SVG logo mark -->
-          <span class="logo-icon" aria-hidden="true">
-            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="28" height="28" aria-hidden="true" focusable="false">
-              <defs>
-                <linearGradient id="hNoteG" x1="0%" y1="0%" x2="100%" y2="100%">
-                  <stop offset="0%" stop-color="#ffffff"/>
-                  <stop offset="100%" stop-color="#e2d9ff"/>
-                </linearGradient>
-                <linearGradient id="hGoldG" x1="0%" y1="0%" x2="0%" y2="100%">
-                  <stop offset="0%" stop-color="#fde68a"/>
-                  <stop offset="50%" stop-color="#f0b429"/>
-                  <stop offset="100%" stop-color="#d97706"/>
-                </linearGradient>
-              </defs>
-              <!-- Note head -->
-              <ellipse cx="18.5" cy="35.5" rx="8.5" ry="5.5"
-                fill="url(#hNoteG)" transform="rotate(-22, 18.5, 35.5)"/>
-              <!-- Stem -->
-              <rect x="25.5" y="15.5" width="3" height="21" rx="1.5"
-                fill="url(#hNoteG)"/>
-              <!-- Crown body -->
-              <path d="M 16,19 L 16,9.5 L 21,14 L 27,8 L 33,14 L 38,9.5 L 38,19 Z"
-                fill="url(#hGoldG)"/>
-              <!-- Crown base band -->
-              <rect x="15" y="17.5" width="24" height="3.5" rx="1.75"
-                fill="#d97706"/>
-              <!-- Crown gems -->
-              <circle cx="27" cy="8" r="2.2" fill="#fff" opacity="0.95"/>
-              <circle cx="27" cy="8" r="1.3" fill="#f0b429"/>
-              <circle cx="16" cy="9.5" r="1.6" fill="#fff" opacity="0.9"/>
-              <circle cx="38" cy="9.5" r="1.6" fill="#fff" opacity="0.9"/>
-            </svg>
-          </span>
-          <!-- Wordmark: SJr (bold gradient) + Music (lighter) -->
-          <span class="logo-text" aria-label="SJrMusic">
-            <span class="logo-sjr">SJr</span><span class="logo-music-word">Music</span>
-          </span>
-        </div>
-        <h1 class="hero-title">Discover &amp; Stream Your Favourites</h1>
-        <p class="hero-sub">Search across our full catalogue by song title, artist, or album</p>
+  <!-- ───────────── STICKY TOP BRAND NAVBAR ───────────── -->
+  <nav class="site-navbar" aria-label="Primary navigation">
+    <div class="container navbar-inner">
+      <a href="#top" class="brand-lockup" id="brandHomeLink" aria-label="SJr Music Home">
+        <span class="brand-badge" aria-hidden="true">
+          <img src="icons/sjr-logo-icon.svg?v=4" alt="" width="36" height="36" class="brand-badge-img" />
+        </span>
+        <span class="brand-wordmark">
+          <span class="brand-sjr">SJr</span><span class="brand-music">MUSIC</span>
+        </span>
+      </a>
 
-        <!-- Search Bar -->
+      <div class="navbar-meta">
+        <span id="navCataloguePill" class="nav-live-pill" aria-live="polite">
+          <span class="nav-live-dot" aria-hidden="true"></span>
+          <span id="navCatalogueCount">Connecting…</span>
+        </span>
+      </div>
+    </div>
+  </nav>
+
+  <!-- ───────────── HERO / HEADER ───────────── -->
+  <header class="site-header" id="top">
+    <div class="header-bg-blur" aria-hidden="true"></div>
+    <div class="header-grid-overlay" aria-hidden="true"></div>
+
+    <div class="container position-relative">
+      <div class="hero-content text-center">
+
+        <!-- Signature Brand Emblem + Editorial Kicker -->
+        <div class="hero-brand-stage mb-3">
+          <div class="hero-logo-halo">
+            <img src="icons/sjr-logo-icon.svg?v=4" alt="SJr Music Emblem" width="68" height="68"
+              class="hero-logo-img" />
+          </div>
+          <div class="hero-kicker">
+            <span class="kicker-dot" aria-hidden="true"></span>
+            <span>ROYAL SOUND &bull; STUDIO CATALOGUE</span>
+          </div>
+        </div>
+
+        <h1 class="hero-title">
+          Discover &amp; Stream <span class="hero-title-accent">Your Favourites</span>
+        </h1>
+        <p class="hero-sub">
+          Explore Nigerian, International &amp; Gospel tracks by title, artist, or album — with seamless crossfade &amp; offline favourites.
+        </p>
+
+        <!-- Search Console Card -->
         <div class="search-card mx-auto mt-4" id="search-section">
-          <div class="row g-3 align-items-end">
+          <div class="row g-3 align-items-end text-start">
             <div class="col-12 col-md-4">
               <label for="searchTitle" class="search-label">
                 <i class="bi bi-music-note me-1"></i>Song Title
@@ -128,27 +130,26 @@
             </div>
           </div>
 
-          <div class="d-flex gap-3 mt-4 justify-content-center flex-wrap">
-            <button id="favouritesBtn" class="btn btn-favourites">
-              <i class="bi bi-heart-fill me-2"></i>Favourites
+          <div class="search-actions d-flex gap-2 gap-sm-3 mt-4 justify-content-center flex-wrap">
+            <button id="favouritesBtn" class="btn btn-favourites" type="button">
+              <i class="bi bi-heart-fill me-1"></i>Favourites
               <span id="favCount" class="fav-count-badge d-none">0</span>
             </button>
-            <button id="searchBtn" class="btn btn-search">
+
+            <button id="searchBtn" class="btn btn-search" type="button">
               <i class="bi bi-search me-2"></i>Search
             </button>
+
             <!-- Shuffle split-button -->
             <div class="shuffle-split-wrap" id="shuffleSplitWrap">
-              <!-- Main action: immediate All-Music shuffle -->
               <button id="shuffleBtn" class="btn btn-shuffle btn-shuffle-main" type="button"
                 aria-label="Shuffle all music">
                 <i class="bi bi-shuffle me-2"></i>Shuffle
               </button>
-              <!-- Dropdown toggle -->
               <button id="shuffleDropdownToggle" class="btn btn-shuffle btn-shuffle-arrow" type="button"
                 aria-haspopup="true" aria-expanded="false" aria-label="Choose shuffle category">
                 <i class="bi bi-chevron-down shuffle-chevron-icon"></i>
               </button>
-              <!-- Dropdown menu -->
               <div id="shuffleDropdown" class="shuffle-dropdown" role="menu" aria-label="Shuffle category">
                 <button class="shuffle-dropdown-item shuffle-item-active" data-shuffle-mode="all" role="menuitem">
                   <span class="shuffle-check-icon"><i class="bi bi-check2"></i></span>
@@ -172,15 +173,20 @@
                 </button>
               </div>
             </div>
-            <button id="clearBtn" class="btn btn-clear">
-              <i class="bi bi-x-circle me-2"></i>Clear
+
+            <button id="clearBtn" class="btn btn-clear" type="button">
+              <i class="bi bi-x-circle me-1"></i>Clear
             </button>
+          </div>
+
+          <div class="search-shortcut-hint d-none d-md-flex" aria-hidden="true">
+            <span>Tip: Press <kbd>/</kbd> to search &bull; Tap any cover art or tag chip to explore</span>
           </div>
         </div>
       </div>
     </div>
 
-    <!-- Animated floating notes -->
+    <!-- Subtle ambient floating notes -->
     <div class="floating-notes" aria-hidden="true">
       <span class="note n1"><i class="bi bi-music-note"></i></span>
       <span class="note n2"><i class="bi bi-music-note-beamed"></i></span>
@@ -191,31 +197,34 @@
   </header>
 
   <!-- ───────────── MAIN CONTENT ───────────── -->
-  <main class="container py-5">
+  <main class="container main-shell">
 
     <!-- Status bar -->
     <div id="statusBar" class="status-bar d-none mb-4">
-      <span id="statusText"></span>
-      <span id="resultCount" class="badge-count ms-2"></span>
+      <div class="status-bar-left">
+        <span class="status-indicator" aria-hidden="true"></span>
+        <span id="statusText"></span>
+      </div>
+      <span id="resultCount" class="badge-count ms-auto"></span>
     </div>
 
-    <!-- Loading spinner -->
-    <div id="loadingState" class="text-center py-5 d-none">
-      <div class="spinner-ring">
-        <div></div>
-        <div></div>
-        <div></div>
-        <div></div>
+    <!-- Branded Loading state -->
+    <div id="loadingState" class="loading-stage text-center py-5 d-none">
+      <div class="brand-loader" aria-hidden="true">
+        <div class="brand-loader-ring"></div>
+        <img src="icons/sjr-logo-icon.svg?v=4" alt="" width="48" height="48" class="brand-loader-icon" />
       </div>
-      <p class="mt-3 loading-text">Fetching music catalogue…</p>
+      <p class="mt-3 loading-text">Tuning into the SJr Music catalogue…</p>
     </div>
 
     <!-- Error state -->
     <div id="errorState" class="error-card text-center py-5 d-none">
-      <i class="bi bi-wifi-off error-icon"></i>
+      <div class="state-icon-ring state-icon-ring--error">
+        <i class="bi bi-wifi-off error-icon"></i>
+      </div>
       <h4 class="mt-3">Could not load catalogue</h4>
       <p class="text-muted">Please check your connection and try again.</p>
-      <button id="retryBtn" class="btn btn-search mt-2">
+      <button id="retryBtn" class="btn btn-search mt-2" type="button">
         <i class="bi bi-arrow-clockwise me-2"></i>Retry
       </button>
     </div>
@@ -246,13 +255,13 @@
             <input type="text" id="recentFilterInput" class="recent-filter-input"
               placeholder="Filter by title, artist, album…" autocomplete="off" aria-label="Filter recent songs" />
             <button id="recentFilterClear" class="recent-filter-clear d-none" title="Clear filter"
-              aria-label="Clear recent filter">
+              aria-label="Clear recent filter" type="button">
               <i class="bi bi-x"></i>
             </button>
           </div>
 
           <!-- Chevron toggle -->
-          <button class="recent-chevron" aria-hidden="true" tabindex="-1">
+          <button class="recent-chevron" aria-hidden="true" tabindex="-1" type="button">
             <i class="bi bi-chevron-up" id="recentChevronIcon"></i>
           </button>
         </div>
@@ -275,9 +284,11 @@
 
     </section>
 
-    <!-- Empty state (for main search) -->
+    <!-- Empty state (for main search / favourites) -->
     <div id="emptyState" class="empty-card text-center py-5 d-none">
-      <i class="bi bi-vinyl empty-icon"></i>
+      <div class="state-icon-ring">
+        <i class="bi bi-vinyl empty-icon"></i>
+      </div>
       <h4 class="mt-3">No songs found</h4>
       <p class="text-muted">Try different keywords or clear the filters.</p>
     </div>
@@ -294,74 +305,82 @@
 
   <!-- ───────────── FOOTER ───────────── -->
   <footer class="site-footer-bar">
-    <div class="container text-center">
-      <span class="footer-logo">
-        <!-- Mini Crown Note in footer -->
-        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="16" height="16"
-          aria-hidden="true" focusable="false" style="vertical-align:-3px;margin-right:.3rem">
-          <defs>
-            <linearGradient id="fNoteG" x1="0%" y1="0%" x2="100%" y2="100%">
-              <stop offset="0%" stop-color="#a855f7"/>
-              <stop offset="100%" stop-color="#7c3aed"/>
-            </linearGradient>
-            <linearGradient id="fGoldG" x1="0%" y1="0%" x2="0%" y2="100%">
-              <stop offset="0%" stop-color="#fde68a"/>
-              <stop offset="100%" stop-color="#d97706"/>
-            </linearGradient>
-          </defs>
-          <ellipse cx="18.5" cy="35.5" rx="8.5" ry="5.5"
-            fill="url(#fNoteG)" transform="rotate(-22, 18.5, 35.5)"/>
-          <rect x="25.5" y="15.5" width="3" height="21" rx="1.5" fill="url(#fNoteG)"/>
-          <path d="M 16,19 L 16,9.5 L 21,14 L 27,8 L 33,14 L 38,9.5 L 38,19 Z" fill="url(#fGoldG)"/>
-          <rect x="15" y="17.5" width="24" height="3.5" rx="1.75" fill="#d97706"/>
-          <circle cx="27" cy="8" r="2.2" fill="#fff" opacity="0.9"/>
-          <circle cx="16" cy="9.5" r="1.6" fill="#fff" opacity="0.85"/>
-          <circle cx="38" cy="9.5" r="1.6" fill="#fff" opacity="0.85"/>
-        </svg>SJrMusic</span>
-      <span class="footer-sep">&bull;</span>
-      <span class="footer-text">Powered by the SJr Music API</span>
+    <div class="container footer-inner">
+      <a href="#top" class="footer-brand" aria-label="Back to top">
+        <img src="icons/sjr-logo-icon.svg?v=4" alt="" width="24" height="24" class="footer-brand-icon" />
+        <span class="footer-logo">SJr<span class="footer-logo-sub">Music</span></span>
+      </a>
+      <span class="footer-sep" aria-hidden="true">&bull;</span>
+      <span class="footer-text">Curated Streaming &bull; Powered by the SJr Music API</span>
     </div>
   </footer>
 
+  <!-- ───────────── FLOATING GLASS NOW-PLAYING DOCK ───────────── -->
+  <aside id="nowPlayingDock" class="now-playing-dock" aria-label="Now playing controls" aria-hidden="true">
+    <div class="np-progress-track" id="npProgressTrack" role="slider" tabindex="0"
+      aria-label="Seek audio position" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+      <div class="np-progress-fill" id="npProgressFill"></div>
+    </div>
+
+    <div class="np-inner">
+      <!-- Track identity (click to jump to active card) -->
+      <button type="button" class="np-track-info" id="npJumpBtn" title="Scroll to active song">
+        <div class="np-art-wrap">
+          <img id="npArt" src="icons/sjr-logo-icon.svg?v=4" alt="" class="np-art" />
+          <span class="np-eq-overlay" aria-hidden="true">
+            <span></span><span></span><span></span>
+          </span>
+        </div>
+        <div class="np-meta">
+          <span id="npTitle" class="np-title">Not playing</span>
+          <span id="npArtist" class="np-artist">Select a track to start listening</span>
+        </div>
+      </button>
+
+      <!-- Transport controls -->
+      <div class="np-controls">
+        <button type="button" id="npPrevBtn" class="np-btn" aria-label="Previous track" title="Previous">
+          <i class="bi bi-skip-start-fill"></i>
+        </button>
+        <button type="button" id="npPlayPauseBtn" class="np-btn np-btn-primary" aria-label="Play or pause"
+          title="Play / Pause">
+          <i class="bi bi-play-fill" id="npPlayPauseIcon"></i>
+        </button>
+        <button type="button" id="npNextBtn" class="np-btn" aria-label="Next track" title="Next">
+          <i class="bi bi-skip-end-fill"></i>
+        </button>
+      </div>
+
+      <!-- Time display + dismiss -->
+      <div class="np-right">
+        <span class="np-time d-none d-sm-inline-flex" aria-live="off">
+          <span id="npCurrentTime">0:00</span>
+          <span class="np-time-sep">/</span>
+          <span id="npDuration">0:00</span>
+        </span>
+        <button type="button" id="npCloseBtn" class="np-btn np-btn-subtle" aria-label="Stop and hide player"
+          title="Stop playback">
+          <i class="bi bi-x-lg"></i>
+        </button>
+      </div>
+    </div>
+  </aside>
+
   <!-- ───────────── PWA INSTALL BANNER ───────────── -->
-  <!--
-    Hidden by default. Shown by initPWAInstall() in app.js
-    when the browser fires beforeinstallprompt.
-    Hidden again after appinstalled or user dismissal.
-  -->
   <div id="pwaInstallBanner" class="pwa-install-banner" role="complementary"
-    aria-label="Install SJrMusic app" aria-hidden="true">
+    aria-label="Install SJr Music app" aria-hidden="true">
     <div class="pwa-install-inner">
       <span class="pwa-install-icon" aria-hidden="true">
-        <!-- Crown Note mini icon in install banner -->
-        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="28" height="28"
-          aria-hidden="true" focusable="false">
-          <defs>
-            <linearGradient id="pNoteG" x1="0%" y1="0%" x2="100%" y2="100%">
-              <stop offset="0%" stop-color="#a855f7"/><stop offset="100%" stop-color="#7c3aed"/>
-            </linearGradient>
-            <linearGradient id="pGoldG" x1="0%" y1="0%" x2="0%" y2="100%">
-              <stop offset="0%" stop-color="#fde68a"/><stop offset="100%" stop-color="#d97706"/>
-            </linearGradient>
-          </defs>
-          <ellipse cx="18.5" cy="35.5" rx="8.5" ry="5.5"
-            fill="url(#pNoteG)" transform="rotate(-22, 18.5, 35.5)"/>
-          <rect x="25.5" y="15.5" width="3" height="21" rx="1.5" fill="url(#pNoteG)"/>
-          <path d="M 16,19 L 16,9.5 L 21,14 L 27,8 L 33,14 L 38,9.5 L 38,19 Z" fill="url(#pGoldG)"/>
-          <rect x="15" y="17.5" width="24" height="3.5" rx="1.75" fill="#d97706"/>
-          <circle cx="27" cy="8" r="2.2" fill="#fff" opacity="0.95"/>
-          <circle cx="16" cy="9.5" r="1.6" fill="#fff" opacity="0.9"/>
-          <circle cx="38" cy="9.5" r="1.6" fill="#fff" opacity="0.9"/>
-        </svg>
+        <img src="icons/sjr-logo-icon.svg?v=4" alt="" width="40" height="40" class="pwa-install-icon-img" />
       </span>
       <div class="pwa-install-text">
-        <strong>Install SJrMusic</strong>
-        <span class="pwa-install-sub">Add to your home screen for a faster experience</span>
+        <strong>Install SJr Music</strong>
+        <span class="pwa-install-sub">Add to your home screen for instant streaming &amp; offline favourites</span>
       </div>
-      <button id="pwaInstallBtn" class="btn-pwa-install" aria-label="Install SJrMusic">
+      <button id="pwaInstallBtn" class="btn-pwa-install" type="button" aria-label="Install SJr Music">
         <i class="bi bi-download me-1"></i>Install
       </button>
-      <button id="pwaInstallDismiss" class="btn-pwa-dismiss" aria-label="Dismiss install prompt">
+      <button id="pwaInstallDismiss" class="btn-pwa-dismiss" type="button" aria-label="Dismiss install prompt">
         <i class="bi bi-x-lg"></i>
       </button>
     </div>

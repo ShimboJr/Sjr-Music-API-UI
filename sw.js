@@ -37,11 +37,11 @@
    ===================================================== */
 
 /* ── Build identity — change both on every deploy ── */
-const SJR_BUILD_VERSION = '2026-10-30-v4-icon-fix';
+const SJR_BUILD_VERSION = '2026-12-10-v4-brand-upgrade';
 console.log('[SW] SJrMusic Build:', SJR_BUILD_VERSION);
 
 /* ── Cache version — INCREMENT this on every deploy ── */
-const CACHE_VERSION = 'v3';
+const CACHE_VERSION = 'v4';
 const CACHE_NAME = `sjrmusic-${CACHE_VERSION}`;
 const API_CACHE_NAME = `sjrmusic-api-${CACHE_VERSION}`;
 const IMAGE_CACHE_NAME = `sjrmusic-img-${CACHE_VERSION}`;
@@ -65,8 +65,13 @@ const APP_SHELL_UPDATABLE = new Set([
   '/manifest.json',
   '/style.css',
   /* Icons — moved here (Network-First) so new brand assets are always fetched fresh */
+  '/icons/sjr-logo-icon.svg',
+  '/icons/sjr-logo-maskable.svg',
+  '/icons/sjr-logo-mark.svg',
   '/icons/icon-192.png',
   '/icons/icon-512.png',
+  '/icons/icon-maskable-192.png',
+  '/icons/icon-maskable-512.png',
   '/icons/apple-touch-icon.png',
   '/icons/crown-note-logo.svg',
   '/icons/crown-note-header.svg',

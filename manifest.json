@@ -1,49 +1,49 @@
 {
   "id": "/",
-  "name": "SJrMusic",
-  "short_name": "SJrMusic",
-  "description": "A music streaming platform for discovering and listening to Nigerian and international music.",
+  "name": "SJr Music",
+  "short_name": "SJr Music",
+  "description": "A premium music streaming platform for discovering and listening to Nigerian, International, and Gospel music.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
-  "background_color": "#0a0b0f",
-  "theme_color": "#7c3aed",
+  "background_color": "#07070d",
+  "theme_color": "#0a0816",
   "orientation": "portrait-primary",
   "lang": "en",
   "categories": ["music", "entertainment"],
   "icons": [
     {
-      "src": "icons/icon-192.png?v=3",
+      "src": "icons/icon-192.png?v=4",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "icons/icon-192.png?v=3",
+      "src": "icons/icon-maskable-192.png?v=4",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "maskable"
     },
     {
-      "src": "icons/icon-512.png?v=3",
+      "src": "icons/icon-512.png?v=4",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "icons/icon-512.png?v=3",
+      "src": "icons/icon-maskable-512.png?v=4",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"
     },
     {
-      "src": "icons/crown-note-logo.svg?v=3",
+      "src": "icons/sjr-logo-icon.svg?v=4",
       "sizes": "any",
       "type": "image/svg+xml",
       "purpose": "any"
     },
     {
-      "src": "icons/apple-touch-icon.png?v=3",
+      "src": "icons/apple-touch-icon.png?v=4",
       "sizes": "180x180",
       "type": "image/png",
       "purpose": "any"
@@ -56,7 +56,7 @@
       "short_name": "Shuffle",
       "description": "Start a random shuffle of the full catalogue",
       "url": "/?action=shuffle",
-      "icons": [{ "src": "icons/icon-192.png?v=3", "sizes": "192x192" }]
+      "icons": [{ "src": "icons/icon-192.png?v=4", "sizes": "192x192" }]
     }
   ]
 }

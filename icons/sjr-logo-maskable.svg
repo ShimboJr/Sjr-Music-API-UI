@@ -1,0 +1,120 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="SJr Music Maskable Icon">
+  <defs>
+    <linearGradient id="mBgBase" x1="10%" y1="0%" x2="90%" y2="100%">
+      <stop offset="0%" stop-color="#1d113b"/>
+      <stop offset="50%" stop-color="#100a23"/>
+      <stop offset="100%" stop-color="#07060e"/>
+    </linearGradient>
+    <radialGradient id="mAuraViolet" cx="22%" cy="18%" r="68%">
+      <stop offset="0%" stop-color="#8b5cf6" stop-opacity="0.56"/>
+      <stop offset="46%" stop-color="#6d28d9" stop-opacity="0.24"/>
+      <stop offset="100%" stop-color="#6d28d9" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="mAuraGold" cx="78%" cy="20%" r="54%">
+      <stop offset="0%" stop-color="#f5c249" stop-opacity="0.28"/>
+      <stop offset="52%" stop-color="#d97706" stop-opacity="0.06"/>
+      <stop offset="100%" stop-color="#d97706" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="mAuraBase" cx="35%" cy="84%" r="55%">
+      <stop offset="0%" stop-color="#a855f7" stop-opacity="0.24"/>
+      <stop offset="100%" stop-color="#a855f7" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="mTopLight" cx="50%" cy="0%" r="62%">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.1"/>
+      <stop offset="60%" stop-color="#ffffff" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="mRingGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#c4b5fd" stop-opacity="0.34"/>
+      <stop offset="50%" stop-color="#7c3aed" stop-opacity="0.14"/>
+      <stop offset="100%" stop-color="#f5c249" stop-opacity="0.38"/>
+    </linearGradient>
+    <linearGradient id="mNoteGrad" x1="15%" y1="0%" x2="85%" y2="100%">
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="55%" stop-color="#f3ecff"/>
+      <stop offset="100%" stop-color="#cbb8ff"/>
+    </linearGradient>
+    <linearGradient id="mStemShadow" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#1b0d30" stop-opacity="0.45"/>
+      <stop offset="100%" stop-color="#1b0d30" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="mNoteSheen" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.9"/>
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="mGoldMain" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#fef3b8"/>
+      <stop offset="28%" stop-color="#f7c948"/>
+      <stop offset="68%" stop-color="#e09b1a"/>
+      <stop offset="100%" stop-color="#b46909"/>
+    </linearGradient>
+    <linearGradient id="mGoldFacet" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#e8a620"/>
+      <stop offset="100%" stop-color="#9a5606"/>
+    </linearGradient>
+    <linearGradient id="mGoldBand" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#b96d08"/>
+      <stop offset="30%" stop-color="#f7ca4d"/>
+      <stop offset="55%" stop-color="#fff0a8"/>
+      <stop offset="80%" stop-color="#e29d18"/>
+      <stop offset="100%" stop-color="#a85e07"/>
+    </linearGradient>
+    <linearGradient id="mWaveGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#fde68a" stop-opacity="0.95"/>
+      <stop offset="55%" stop-color="#c084fc" stop-opacity="0.88"/>
+      <stop offset="100%" stop-color="#7c3aed" stop-opacity="0.28"/>
+    </linearGradient>
+    <filter id="mEmblemGlow" x="-25%" y="-25%" width="150%" height="150%">
+      <feDropShadow dx="0" dy="8" stdDeviation="12" flood-color="#05030b" flood-opacity="0.65"/>
+      <feDropShadow dx="0" dy="0" stdDeviation="8" flood-color="#8b5cf6" flood-opacity="0.28"/>
+    </filter>
+    <filter id="mCrownGlow" x="-30%" y="-30%" width="160%" height="160%">
+      <feDropShadow dx="0" dy="5" stdDeviation="8" flood-color="#f59e0b" flood-opacity="0.34"/>
+    </filter>
+  </defs>
+
+  <!-- Full-bleed backdrop for iOS Apple Touch Icon & Android Adaptive Icon masking -->
+  <rect width="512" height="512" fill="url(#mBgBase)"/>
+  <rect width="512" height="512" fill="url(#mAuraViolet)"/>
+  <rect width="512" height="512" fill="url(#mAuraGold)"/>
+  <rect width="512" height="512" fill="url(#mAuraBase)"/>
+  <rect width="512" height="512" fill="url(#mTopLight)"/>
+
+  <!-- Emblem scaled cleanly to 83% inside Android's safe zone -->
+  <g transform="translate(256, 256) scale(0.83) translate(-256, -256)">
+    <circle cx="256" cy="256" r="204" fill="none" stroke="url(#mRingGrad)" stroke-width="3"/>
+    <circle cx="256" cy="256" r="182" fill="none" stroke="#ffffff" stroke-opacity="0.055" stroke-width="1.8" stroke-dasharray="18 10"/>
+
+    <g transform="translate(-3, 12)">
+      <g filter="url(#mEmblemGlow)">
+        <path d="M 244,344 L 244,212 C 244,203 250,198 259,198 L 266,198 C 275,198 280,203 280,212 L 280,336 C 280,368 255,394 218,402 C 173,412 134,394 127,364 C 120,334 148,303 191,294 C 213,289 233,292 244,300 Z"
+              fill="url(#mNoteGrad)"/>
+        <rect x="244" y="210" width="36" height="22" fill="url(#mStemShadow)"/>
+        <ellipse cx="195" cy="349" rx="22" ry="13.5" transform="rotate(-14, 195, 349)" fill="#140c29" fill-opacity="0.9"/>
+        <ellipse cx="195" cy="349" rx="9" ry="5.5" transform="rotate(-14, 195, 349)" fill="url(#mGoldMain)"/>
+        <path d="M 148,348 C 151,326 174,310 202,306" fill="none" stroke="url(#mNoteSheen)" stroke-width="5" stroke-linecap="round"/>
+        <path d="M 310,248 C 332,268 332,304 310,324" fill="none" stroke="url(#mWaveGrad)" stroke-width="11" stroke-linecap="round"/>
+        <path d="M 343,225 C 377,258 377,314 343,347" fill="none" stroke="url(#mWaveGrad)" stroke-width="9" stroke-linecap="round" opacity="0.72"/>
+      </g>
+
+      <g filter="url(#mCrownGlow)">
+        <path d="M 183,200 C 179,165 173,136 164,116 C 194,132 214,148 228,158 C 242,135 254,108 262,86 C 270,108 282,135 296,158 C 310,148 330,132 360,116 C 351,136 345,165 341,200 Z"
+              fill="url(#mGoldMain)"/>
+        <path d="M 262,86 C 270,108 282,135 296,158 C 310,148 330,132 360,116 C 351,136 345,165 341,200 L 262,200 Z"
+              fill="url(#mGoldFacet)" opacity="0.28"/>
+        <path d="M 262,92 L 262,196" stroke="#fffbeb" stroke-width="2.5" stroke-opacity="0.48" stroke-linecap="round"/>
+        <path d="M 176,197 Q 262,185 348,197 L 344,218 Q 262,207 180,218 Z" fill="url(#mGoldBand)"/>
+        <path d="M 180,198 Q 262,187 344,198" fill="none" stroke="#fffbeb" stroke-width="2.5" stroke-opacity="0.65" stroke-linecap="round"/>
+        <path d="M 262,64 L 267,77 L 280,82 L 267,87 L 262,100 L 257,87 L 244,82 L 257,77 Z" fill="#fffbeb"/>
+        <circle cx="262" cy="82" r="5" fill="#f7c948"/>
+        <circle cx="163" cy="112" r="9.5" fill="#fffbeb"/>
+        <circle cx="163" cy="112" r="5.5" fill="#f7c948"/>
+        <circle cx="361" cy="112" r="9.5" fill="#fffbeb"/>
+        <circle cx="361" cy="112" r="5.5" fill="#f7c948"/>
+        <circle cx="222" cy="204" r="3.5" fill="#180e30" fill-opacity="0.65"/>
+        <circle cx="262" cy="201" r="4.5" fill="#180e30" fill-opacity="0.72"/>
+        <circle cx="262" cy="201" r="2" fill="#fffbeb" fill-opacity="0.92"/>
+        <circle cx="302" cy="204" r="3.5" fill="#180e30" fill-opacity="0.65"/>
+      </g>
+    </g>
+  </g>
+</svg>

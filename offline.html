@@ -3,31 +3,32 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>SJrMusic – You're Offline</title>
-  <meta name="theme-color" content="#7c3aed" />
+  <title>SJr Music – You're Offline</title>
+  <meta name="theme-color" content="#0a0816" />
+  <link rel="icon" type="image/svg+xml" href="icons/sjr-logo-icon.svg?v=4" />
   <style>
-    /* ── SJrMusic brand tokens (inlined — no network needed) ── */
+    /* ── SJr Music luxury obsidian-amethyst-gold tokens (self-contained for offline use) ── */
     *, *::before, *::after { box-sizing: border-box; }
 
     :root {
-      --bg-base:    #0a0b0f;
-      --bg-card:    #181b26;
-      --accent:     #7c3aed;
-      --accent-2:   #a855f7;
-      --accent-glow:rgba(124,58,237,.35);
-      --text-1:     #f1f5f9;
-      --text-2:     #94a3b8;
-      --text-3:     #64748b;
-      --border:     rgba(255,255,255,.07);
-      --radius-lg:  22px;
-      --radius-md:  14px;
-      --font: 'Inter', system-ui, sans-serif;
+      --bg-base:     #07070d;
+      --bg-card:     rgba(17, 16, 30, 0.86);
+      --accent:      #7c3aed;
+      --accent-2:    #a855f7;
+      --gold:        #f5c249;
+      --accent-glow: rgba(124, 58, 237, .35);
+      --text-1:      #f8fafc;
+      --text-2:      #94a3b8;
+      --text-3:      #64748b;
+      --border:      rgba(255, 255, 255, .09);
+      --radius-lg:   24px;
+      --radius-md:   14px;
+      --font:        'Plus Jakarta Sans', 'Inter', system-ui, -apple-system, sans-serif;
     }
 
-    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap');
-
     html, body {
-      margin: 0; padding: 0;
+      margin: 0;
+      padding: 0;
       min-height: 100vh;
       background: var(--bg-base);
       color: var(--text-1);
@@ -39,135 +40,164 @@
 
     body {
       background:
-        radial-gradient(ellipse 70% 60% at 50% -10%, rgba(124,58,237,.25) 0%, transparent 70%),
-        radial-gradient(ellipse 40% 40% at 85% 80%, rgba(168,85,247,.12) 0%, transparent 60%),
-        #0a0b0f;
+        radial-gradient(ellipse 70% 55% at 50% -10%, rgba(124, 58, 237, .28) 0%, transparent 70%),
+        radial-gradient(ellipse 45% 40% at 85% 82%, rgba(245, 194, 73, .10) 0%, transparent 60%),
+        radial-gradient(ellipse 40% 40% at 15% 85%, rgba(168, 85, 247, .12) 0%, transparent 60%),
+        var(--bg-base);
+      padding: 1.5rem;
     }
 
     .card {
-      background: rgba(24,27,38,.82);
-      border: 1px solid rgba(124,58,237,.28);
+      position: relative;
+      z-index: 1;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-top-color: rgba(255, 255, 255, .16);
       border-radius: var(--radius-lg);
-      padding: 3rem 2.5rem;
-      max-width: 480px;
-      width: 90%;
+      padding: 2.75rem 2.25rem;
+      max-width: 460px;
+      width: 100%;
       text-align: center;
       backdrop-filter: blur(24px);
       box-shadow:
-        0 4px 32px rgba(0,0,0,.5),
-        0 0 60px rgba(124,58,237,.1);
-      animation: fadeIn .5s ease both;
+        0 20px 60px rgba(0, 0, 0, .65),
+        0 0 80px rgba(124, 58, 237, .12);
+      animation: fadeIn .5s cubic-bezier(.16, 1, .3, 1) both;
     }
 
     @keyframes fadeIn {
-      from { opacity:0; transform:translateY(20px); }
-      to   { opacity:1; transform:translateY(0); }
+      from { opacity: 0; transform: translateY(18px) scale(.98); }
+      to   { opacity: 1; transform: translateY(0) scale(1); }
     }
 
-    /* ── Logo ── */
+    /* ── Brand Lockup ── */
     .logo-wrap {
       display: inline-flex;
       align-items: center;
-      gap: .5rem;
-      margin-bottom: 2rem;
+      gap: .75rem;
+      margin-bottom: 1.85rem;
     }
 
-    .logo-icon {
-      width: 48px; height: 48px;
-      background: linear-gradient(135deg, var(--accent), var(--accent-2));
-      border-radius: var(--radius-md);
+    .logo-emblem {
+      width: 52px;
+      height: 52px;
+      border-radius: 14px;
+      box-shadow:
+        0 8px 24px rgba(0, 0, 0, .5),
+        0 0 24px rgba(124, 58, 237, .3);
+      display: block;
+    }
+
+    .logo-wordmark {
       display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 1.5rem;
-      box-shadow: 0 0 24px var(--accent-glow);
+      align-items: baseline;
+      gap: .28rem;
+      line-height: 1;
     }
 
-    .logo-text {
-      font-size: 1.7rem;
+    .logo-sjr {
+      font-size: 1.75rem;
       font-weight: 800;
-      letter-spacing: -.5px;
-    }
-
-    .logo-accent {
-      background: linear-gradient(90deg, var(--accent), var(--accent-2));
+      letter-spacing: -.04em;
+      background: linear-gradient(110deg, #ffffff 0%, #e9d5ff 55%, #f5c249 100%);
       -webkit-background-clip: text;
       -webkit-text-fill-color: transparent;
       background-clip: text;
     }
 
-    /* ── Wifi-off icon ── */
-    .offline-icon-wrap {
-      margin: 0 auto 1.5rem;
-      width: 80px; height: 80px;
-      background: rgba(239,68,68,.12);
-      border: 1px solid rgba(239,68,68,.3);
-      border-radius: 50%;
-      display: flex;
-      align-items: center;
-      justify-content: center;
+    .logo-music {
+      font-size: .78rem;
+      font-weight: 700;
+      letter-spacing: .22em;
+      color: rgba(241, 245, 249, .58);
+      text-transform: uppercase;
     }
 
-    .offline-icon {
-      font-size: 2.5rem;
-      animation: pulse 2.5s ease-in-out infinite;
+    /* ── Offline indicator ── */
+    .offline-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: .45rem;
+      padding: .35rem .9rem;
+      border-radius: 999px;
+      background: rgba(239, 68, 68, .12);
+      border: 1px solid rgba(239, 68, 68, .28);
+      color: #fca5a5;
+      font-size: .74rem;
+      font-weight: 700;
+      letter-spacing: .08em;
+      text-transform: uppercase;
+      margin-bottom: 1.15rem;
+    }
+
+    .offline-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #ef4444;
+      box-shadow: 0 0 10px rgba(239, 68, 68, .8);
+      animation: pulse 2s ease-in-out infinite;
     }
 
     @keyframes pulse {
-      0%,100% { opacity: 1; transform: scale(1); }
-      50%      { opacity: .65; transform: scale(.93); }
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50%      { opacity: .45; transform: scale(.85); }
     }
 
     h1 {
-      font-size: 1.5rem;
+      font-size: 1.55rem;
       font-weight: 800;
-      margin: 0 0 .6rem;
+      letter-spacing: -.03em;
+      margin: 0 0 .7rem;
       color: var(--text-1);
     }
 
     .sub {
       color: var(--text-2);
-      font-size: .95rem;
-      line-height: 1.6;
-      margin: 0 0 2rem;
+      font-size: .92rem;
+      line-height: 1.65;
+      margin: 0 0 1.9rem;
     }
 
-    .sub strong { color: var(--text-1); }
+    .sub strong {
+      color: var(--text-1);
+      font-weight: 600;
+    }
 
     /* ── Retry button ── */
     .btn-retry {
       display: inline-flex;
       align-items: center;
-      gap: .5rem;
+      justify-content: center;
+      gap: .55rem;
       background: linear-gradient(135deg, var(--accent) 0%, var(--accent-2) 100%);
       color: #fff;
-      border: none;
+      border: 1px solid rgba(255, 255, 255, .15);
       border-radius: var(--radius-md);
-      padding: .75rem 2.2rem;
+      padding: .8rem 2.2rem;
       font-weight: 700;
       font-family: var(--font);
-      font-size: 1rem;
-      letter-spacing: .02em;
+      font-size: .95rem;
+      letter-spacing: .01em;
       cursor: pointer;
       transition: filter .2s ease, transform .2s ease, box-shadow .2s ease;
-      box-shadow: 0 4px 20px rgba(124,58,237,.4);
+      box-shadow: 0 6px 24px rgba(124, 58, 237, .4);
+      width: 100%;
     }
 
     .btn-retry:hover {
-      filter: brightness(1.15);
+      filter: brightness(1.12);
       transform: translateY(-2px);
-      box-shadow: 0 8px 30px rgba(124,58,237,.55);
+      box-shadow: 0 10px 32px rgba(124, 58, 237, .55);
     }
 
-    .btn-retry:active {
-      transform: translateY(0);
-    }
+    .btn-retry:active { transform: translateY(0); }
 
-    /* ── Spinner inside retry (shown while retrying) ── */
     .retry-spinner {
       display: none;
-      width: 16px; height: 16px;
-      border: 2px solid rgba(255,255,255,.4);
+      width: 16px;
+      height: 16px;
+      border: 2px solid rgba(255, 255, 255, .35);
       border-top-color: #fff;
       border-radius: 50%;
       animation: spin .7s linear infinite;
@@ -175,107 +205,109 @@
 
     @keyframes spin { to { transform: rotate(360deg); } }
 
-    .btn-retry.retrying .retry-icon  { display: none; }
+    .btn-retry.retrying .retry-icon    { display: none; }
     .btn-retry.retrying .retry-spinner { display: block; }
-    .btn-retry.retrying .retry-label { opacity: .7; }
+    .btn-retry.retrying .retry-label   { opacity: .75; }
 
-    /* ── Tip ── */
     .tip {
-      margin-top: 1.8rem;
+      margin: 1.6rem 0 0;
       font-size: .8rem;
       color: var(--text-3);
-      line-height: 1.5;
+      line-height: 1.55;
     }
 
     .tip span {
       display: inline-block;
-      background: rgba(124,58,237,.12);
-      border: 1px solid rgba(124,58,237,.25);
+      background: rgba(245, 194, 73, .12);
+      border: 1px solid rgba(245, 194, 73, .28);
       border-radius: 6px;
-      padding: .15em .5em;
-      font-size: .75rem;
-      color: var(--accent-2);
-      font-weight: 600;
+      padding: .1em .5em;
+      font-size: .74rem;
+      color: var(--gold);
+      font-weight: 700;
     }
-
-    /* ── Floating notes (decorative) ── */
-    .floating-notes {
-      position: fixed;
-      inset: 0;
-      pointer-events: none;
-      overflow: hidden;
-      z-index: 0;
-    }
-
-    .note {
-      position: absolute;
-      font-size: 1.5rem;
-      color: rgba(124,58,237,.2);
-      animation: floatNote 8s ease-in-out infinite;
-    }
-
-    .n1 { left: 5%;  top: 20%; animation-delay: 0s;   font-size: 2rem; }
-    .n2 { left: 15%; top: 70%; animation-delay: 1.5s; font-size: 1.2rem; }
-    .n3 { right: 8%; top: 15%; animation-delay: 3s;   font-size: 1.8rem; }
-    .n4 { right:18%; top: 65%; animation-delay: 4.5s; font-size: 1rem; }
-    .n5 { left: 50%; top: 8%;  animation-delay: 2s;   font-size: 1.4rem; }
-
-    @keyframes floatNote {
-      0%,100% { transform: translateY(0) rotate(0deg);  opacity: .2; }
-      50%      { transform: translateY(-20px) rotate(12deg); opacity: .5; }
-    }
-
-    .card { position: relative; z-index: 1; }
   </style>
 </head>
 <body>
 
-  <!-- Decorative floating notes -->
-  <div class="floating-notes" aria-hidden="true">
-    <span class="note n1">♪</span>
-    <span class="note n2">♫</span>
-    <span class="note n3">♩</span>
-    <span class="note n4">♪</span>
-    <span class="note n5">♫</span>
-  </div>
-
   <div class="card" role="main">
 
-    <!-- Logo -->
+    <!-- Self-contained Canonical SJr Music Brand Lockup -->
     <div class="logo-wrap">
-      <span class="logo-icon">♫</span>
-      <span class="logo-text">SJr<span class="logo-accent">Music</span></span>
+      <svg class="logo-emblem" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" aria-hidden="true">
+        <defs>
+          <linearGradient id="oBg" x1="10%" y1="0%" x2="90%" y2="100%">
+            <stop offset="0%" stop-color="#1d113b"/><stop offset="50%" stop-color="#100a23"/><stop offset="100%" stop-color="#07060e"/>
+          </linearGradient>
+          <radialGradient id="oV" cx="22%" cy="18%" r="66%">
+            <stop offset="0%" stop-color="#8b5cf6" stop-opacity="0.54"/><stop offset="100%" stop-color="#6d28d9" stop-opacity="0"/>
+          </radialGradient>
+          <radialGradient id="oG" cx="78%" cy="20%" r="52%">
+            <stop offset="0%" stop-color="#f5c249" stop-opacity="0.26"/><stop offset="100%" stop-color="#d97706" stop-opacity="0"/>
+          </radialGradient>
+          <linearGradient id="oNote" x1="15%" y1="0%" x2="85%" y2="100%">
+            <stop offset="0%" stop-color="#ffffff"/><stop offset="100%" stop-color="#cbb8ff"/>
+          </linearGradient>
+          <linearGradient id="oGold" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="#fef3b8"/><stop offset="40%" stop-color="#f7c948"/><stop offset="100%" stop-color="#b46909"/>
+          </linearGradient>
+          <linearGradient id="oWave" x1="0%" y1="0%" x2="0%" y2="100%">
+            <stop offset="0%" stop-color="#fde68a"/><stop offset="60%" stop-color="#c084fc"/><stop offset="100%" stop-color="#7c3aed" stop-opacity="0.3"/>
+          </linearGradient>
+          <clipPath id="oClip"><rect width="512" height="512" rx="116"/></clipPath>
+        </defs>
+        <g clip-path="url(#oClip)">
+          <rect width="512" height="512" fill="url(#oBg)"/>
+          <rect width="512" height="512" fill="url(#oV)"/>
+          <rect width="512" height="512" fill="url(#oG)"/>
+          <circle cx="256" cy="256" r="204" fill="none" stroke="#c4b5fd" stroke-opacity="0.26" stroke-width="3"/>
+        </g>
+        <rect x="3" y="3" width="506" height="506" rx="113" fill="none" stroke="#ffffff" stroke-opacity="0.2" stroke-width="3"/>
+        <g transform="translate(-3, 12)">
+          <path d="M 244,344 L 244,212 C 244,203 250,198 259,198 L 266,198 C 275,198 280,203 280,212 L 280,336 C 280,368 255,394 218,402 C 173,412 134,394 127,364 C 120,334 148,303 191,294 C 213,289 233,292 244,300 Z" fill="url(#oNote)"/>
+          <ellipse cx="195" cy="349" rx="22" ry="13.5" transform="rotate(-14, 195, 349)" fill="#140c29" fill-opacity="0.9"/>
+          <ellipse cx="195" cy="349" rx="9" ry="5.5" transform="rotate(-14, 195, 349)" fill="url(#oGold)"/>
+          <path d="M 310,248 C 332,268 332,304 310,324" fill="none" stroke="url(#oWave)" stroke-width="11" stroke-linecap="round"/>
+          <path d="M 343,225 C 377,258 377,314 343,347" fill="none" stroke="url(#oWave)" stroke-width="9" stroke-linecap="round" opacity="0.72"/>
+          <path d="M 183,200 C 179,165 173,136 164,116 C 194,132 214,148 228,158 C 242,135 254,108 262,86 C 270,108 282,135 296,158 C 310,148 330,132 360,116 C 351,136 345,165 341,200 Z" fill="url(#oGold)"/>
+          <path d="M 176,197 Q 262,185 348,197 L 344,218 Q 262,207 180,218 Z" fill="url(#oGold)"/>
+          <path d="M 262,64 L 267,77 L 280,82 L 267,87 L 262,100 L 257,87 L 244,82 L 257,77 Z" fill="#fffbeb"/>
+          <circle cx="163" cy="112" r="9.5" fill="#fffbeb"/>
+          <circle cx="361" cy="112" r="9.5" fill="#fffbeb"/>
+        </g>
+      </svg>
+      <span class="logo-wordmark">
+        <span class="logo-sjr">SJr</span><span class="logo-music">Music</span>
+      </span>
     </div>
 
-    <!-- Offline icon -->
-    <div class="offline-icon-wrap" aria-hidden="true">
-      <span class="offline-icon">📡</span>
+    <div>
+      <span class="offline-pill">
+        <span class="offline-dot" aria-hidden="true"></span>
+        Connection Offline
+      </span>
     </div>
 
     <h1>You're Offline</h1>
 
     <p class="sub">
-      SJrMusic needs an internet connection to stream music and
-      load the catalogue.<br><br>
-      <strong>Previously loaded content may still be available.</strong>
-      Try going back to the app — your cached data will load automatically.
+      SJr Music needs an internet connection to stream new tracks and refresh the catalogue.<br /><br />
+      <strong>Your saved offline favourites remain playable</strong> whenever you return to the app.
     </p>
 
     <button class="btn-retry" id="retryBtn" onclick="handleRetry()">
       <span class="retry-icon">↺</span>
       <div class="retry-spinner"></div>
-      <span class="retry-label">Try Again</span>
+      <span class="retry-label">Reconnect to SJr Music</span>
     </button>
 
     <p class="tip">
-      Tip: install SJrMusic as a <span>PWA</span> for the best
-      offline experience.
+      Tip: Favourite any song to keep it ready with <span>Offline Playback</span>.
     </p>
 
   </div>
 
   <script>
-    /* Auto-redirect to the app when connection is restored */
     window.addEventListener('online', () => {
       window.location.href = '/';
     });
@@ -285,20 +317,17 @@
       btn.classList.add('retrying');
       btn.disabled = true;
 
-      /* Try a lightweight fetch to confirm connectivity */
       fetch('/', { method: 'HEAD', cache: 'no-store' })
         .then(() => { window.location.href = '/'; })
         .catch(() => {
           btn.classList.remove('retrying');
           btn.disabled = false;
-          /* Brief shake to indicate still offline */
           btn.style.animation = 'none';
-          btn.offsetHeight; // reflow
+          btn.offsetHeight;
           btn.style.animation = 'shake .4s ease';
         });
     }
 
-    /* Shake keyframe */
     const style = document.createElement('style');
     style.textContent = `@keyframes shake {
       0%,100%{transform:translateX(0)}
