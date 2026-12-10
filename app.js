@@ -8,7 +8,7 @@
    Matches the SJR_BUILD_VERSION in sw.js.
    Visible in the browser console to confirm which
    version Vercel is currently serving.               */
-const SJR_BUILD_VERSION = '2026-12-10-v4-brand-upgrade';
+const SJR_BUILD_VERSION = '2026-12-10-v5-dock-fix';
 console.log('SJrMusic Build:', SJR_BUILD_VERSION);
 
 /* Canonical brand emblem used across cover-art fallbacks, Media Session, and toasts */
@@ -1088,6 +1088,9 @@ function wireAudioAutoplay(audioNodes, songs = []) {
       }
 
       updateMediaSessionMeta(songs[idx]);
+      document.dispatchEvent(new CustomEvent('sjr:playbackstart', {
+        detail: { song: songs[idx], audio },
+      }));
       if ('mediaSession' in navigator) {
         navigator.mediaSession.playbackState = 'playing';
       }
@@ -4067,14 +4070,25 @@ async function downloadSong(url, filename, btn) {
     document.body.classList.remove('has-now-playing');
   }
 
+  let _lastDockSongKey = null;
+
+  function songIdentity(song) {
+    if (!song) return null;
+    return `${song.id ?? song._id ?? ''}|${song.title || ''}|${song.artist || ''}`;
+  }
+
   function syncDockMeta(song) {
     if (!song) return;
+    const key = songIdentity(song);
+    if (key === _lastDockSongKey) return;
+    _lastDockSongKey = key;
+
     titleEl.textContent = song.title || 'Unknown Title';
     artistEl.textContent = song.artist || 'Unknown Artist';
     const hasArt = song.songArt && song.songArt.trim() !== '' &&
       !(song.songArt.includes('/video/upload/') && !song.songArt.match(/\.(jpg|jpeg|png|webp|gif)$/i));
-    artEl.src = hasArt ? song.songArt : BRAND_LOGO_ICON;
     artEl.onerror = () => { artEl.onerror = null; artEl.src = BRAND_LOGO_ICON; };
+    artEl.src = hasArt ? song.songArt : BRAND_LOGO_ICON;
   }
 
   function syncDockProgress(audio) {
@@ -4094,44 +4108,50 @@ async function downloadSong(url, filename, btn) {
     playPauseBtn.setAttribute('aria-label', isPlaying ? 'Pause' : 'Play');
   }
 
-  /* Capture-phase media listeners on document catch all card <audio> nodes */
-  document.addEventListener('play', (e) => {
-    const audio = e.target;
-    if (!audio || !audio.classList?.contains('card-audio')) return;
+  /* Fired synchronously by wireAudioAutoplay right after pbState is updated */
+  document.addEventListener('sjr:playbackstart', (e) => {
+    const song = e.detail?.song || pbState.queue[pbState.index];
+    const audio = e.detail?.audio || getActiveAudio();
+    if (song) syncDockMeta(song);
+    if (audio) syncDockProgress(audio);
+    syncPlayState(true);
+    showDock();
+  });
 
-    /* Run after wireAudioAutoplay updates pbState on the same event tick */
-    queueMicrotask(() => {
-      const song = pbState.queue[pbState.index];
-      const activeAudio = getActiveAudio() || audio;
-      if (song) syncDockMeta(song);
-      syncDockProgress(activeAudio);
-      syncPlayState(true);
-      showDock();
-    });
-  }, true);
-
-  document.addEventListener('pause', (e) => {
+  function handleStopOrPause(e) {
     const audio = e.target;
     if (!audio || !audio.classList?.contains('card-audio')) return;
 
     setTimeout(() => {
       /* Stay in 'playing' if another node (e.g. crossfade) is actively playing */
       for (const node of globalAudioRegistry) {
-        if (!node.paused) { syncPlayState(true); return; }
+        if (!node.paused) {
+          const activeSong = pbState.queue[pbState.index];
+          if (activeSong) syncDockMeta(activeSong);
+          syncPlayState(true);
+          return;
+        }
       }
       syncPlayState(false);
     }, 30);
-  }, true);
+  }
+
+  document.addEventListener('pause', handleStopOrPause, true);
+  document.addEventListener('ended', handleStopOrPause, true);
 
   document.addEventListener('timeupdate', (e) => {
     const audio = e.target;
     if (!audio || audio !== getActiveAudio()) return;
+    const activeSong = pbState.queue[pbState.index];
+    if (activeSong) syncDockMeta(activeSong);
     syncDockProgress(audio);
   }, true);
 
   document.addEventListener('loadedmetadata', (e) => {
     const audio = e.target;
     if (!audio || audio !== getActiveAudio()) return;
+    const activeSong = pbState.queue[pbState.index];
+    if (activeSong) syncDockMeta(activeSong);
     syncDockProgress(audio);
   }, true);
 
