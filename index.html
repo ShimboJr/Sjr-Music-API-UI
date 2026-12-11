@@ -317,6 +317,58 @@
 
   <!-- ───────────── FLOATING GLASS NOW-PLAYING DOCK ───────────── -->
   <aside id="nowPlayingDock" class="now-playing-dock" aria-label="Now playing controls" aria-hidden="true">
+
+    <!-- Expandable Full Synced Lyrics Drawer (slides open to ~45vh inside the glass dock) -->
+    <div id="npLyricsDrawer" class="np-lyrics-drawer" aria-hidden="true">
+      <div class="np-lyrics-header">
+        <div class="np-lyrics-header-left">
+          <span class="np-lyrics-badge" id="npLyricsBadge">
+            <i class="bi bi-music-note-list" aria-hidden="true"></i>
+            <span id="npLyricsStatusLabel">Lyrics</span>
+          </span>
+        </div>
+
+        <div class="np-lyrics-header-right">
+          <!-- Sync-offset nudge (-0.5s / reset / +0.5s) shown for synced tracks -->
+          <div class="np-sync-nudge d-none" id="npSyncNudge" role="group" aria-label="Lyrics sync timing offset">
+            <button type="button" id="npOffsetMinus" class="np-nudge-btn"
+              title="Shift lyrics 0.5s earlier" aria-label="Shift lyrics 0.5 seconds earlier">&minus;0.5s</button>
+            <button type="button" id="npOffsetReset" class="np-nudge-value"
+              title="Reset timing offset to 0.0s" aria-label="Reset lyrics timing offset">0.0s</button>
+            <button type="button" id="npOffsetPlus" class="np-nudge-btn"
+              title="Shift lyrics 0.5s later" aria-label="Shift lyrics 0.5 seconds later">+0.5s</button>
+          </div>
+
+          <button type="button" id="npLyricsCollapseBtn" class="np-btn np-btn-subtle"
+            aria-label="Collapse lyrics" title="Collapse lyrics">
+            <i class="bi bi-chevron-down"></i>
+          </button>
+        </div>
+      </div>
+
+      <!-- Scrollable Lyrics Stage -->
+      <div id="npLyricsBody" class="np-lyrics-body" tabindex="0" aria-live="off">
+        <div class="np-lyrics-state">
+          <i class="bi bi-music-note-beamed"></i>
+          <span>Play a track to load synced lyrics</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Compact Live Lyric Ticker Strip (click anywhere on the line to expand) -->
+    <button type="button" id="npLyricsStrip" class="np-lyrics-strip d-none"
+      aria-expanded="false" aria-controls="npLyricsDrawer"
+      title="Click to expand full lyrics">
+      <span class="np-lyrics-strip-icon" aria-hidden="true">
+        <i class="bi bi-music-note-beamed"></i>
+      </span>
+      <span id="npLyricsLine" class="np-lyrics-strip-text"></span>
+      <span class="np-lyrics-strip-hint" aria-hidden="true">
+        <span class="np-lyrics-strip-pill">Lyrics</span>
+        <i class="bi bi-chevron-up"></i>
+      </span>
+    </button>
+
     <div class="np-progress-track" id="npProgressTrack" role="slider" tabindex="0"
       aria-label="Seek audio position" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
       <div class="np-progress-fill" id="npProgressFill"></div>
@@ -351,8 +403,13 @@
         </button>
       </div>
 
-      <!-- Time display + dismiss -->
+      <!-- Lyrics toggle + time display + dismiss -->
       <div class="np-right">
+        <button type="button" id="npLyricsToggleBtn" class="np-btn np-btn-lyrics"
+          aria-label="Show full lyrics" aria-expanded="false" aria-controls="npLyricsDrawer"
+          title="Full lyrics">
+          <i class="bi bi-chat-quote-fill"></i>
+        </button>
         <span class="np-time d-none d-sm-inline-flex" aria-live="off">
           <span id="npCurrentTime">0:00</span>
           <span class="np-time-sep">/</span>

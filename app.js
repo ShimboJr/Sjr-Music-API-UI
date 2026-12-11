@@ -8,7 +8,7 @@
    Matches the SJR_BUILD_VERSION in sw.js.
    Visible in the browser console to confirm which
    version Vercel is currently serving.               */
-const SJR_BUILD_VERSION = '2026-12-10-v5-dock-fix';
+const SJR_BUILD_VERSION = '2026-12-11-v6-synced-lyrics';
 console.log('SJrMusic Build:', SJR_BUILD_VERSION);
 
 /* Canonical brand emblem used across cover-art fallbacks, Media Session, and toasts */
@@ -4187,6 +4187,7 @@ async function downloadSong(url, filename, btn) {
   closeBtn.addEventListener('click', () => {
     const audio = getActiveAudio();
     if (audio && !audio.paused) audio.pause();
+    document.dispatchEvent(new CustomEvent('sjr:dockclose'));
     hideDock();
   });
 
@@ -4215,6 +4216,881 @@ async function downloadSong(url, filename, btn) {
       audio.currentTime = Math.max(0, audio.currentTime - 5);
       syncDockProgress(audio);
     }
+  });
+
+})();
+
+
+/* =====================================================
+   SYNCED LYRICS ENGINE  (LRCLIB + IndexedDB + Genius Fallback)
+
+   Automatically fetches time-synced (.lrc) or plain lyrics
+   when a track starts playing, displays live line-by-line
+   lyrics on the Floating Glass Now-Playing Dock, and expands
+   into a full frosted-glass synced lyrics sheet when clicked.
+
+   Features:
+     • 3-stage LRCLIB lookup (exact /get → /search → broad q)
+     • In-memory + IndexedDB caching (offline-ready)
+     • Per-track sync-offset nudge (-0.5s / reset / +0.5s)
+     • Tap any synced line to seek directly to that timestamp
+     • Auto-center active line (pauses briefly on manual scroll)
+     • Click outside dock (or Escape) to smoothly collapse
+     • "Search on Genius" fallback link for missing tracks
+   ===================================================== */
+
+(function initLyricsEngine() {
+  const dock = document.getElementById('nowPlayingDock');
+  const drawer = document.getElementById('npLyricsDrawer');
+  const stripBtn = document.getElementById('npLyricsStrip');
+  const stripLineEl = document.getElementById('npLyricsLine');
+  const toggleBtn = document.getElementById('npLyricsToggleBtn');
+  const collapseBtn = document.getElementById('npLyricsCollapseBtn');
+  const bodyEl = document.getElementById('npLyricsBody');
+  const badgeEl = document.getElementById('npLyricsBadge');
+  const statusLabelEl = document.getElementById('npLyricsStatusLabel');
+  const syncNudgeWrap = document.getElementById('npSyncNudge');
+  const offsetMinusBtn = document.getElementById('npOffsetMinus');
+  const offsetResetBtn = document.getElementById('npOffsetReset');
+  const offsetPlusBtn = document.getElementById('npOffsetPlus');
+
+  if (!dock || !drawer || !stripBtn || !bodyEl) return;
+
+  const LRCLIB_BASE = 'https://lrclib.net/api';
+  const LRCLIB_HEADERS = {
+    'X-User-Agent': 'SJrMusic/2.0 (https://sjrmusic.vercel.app)',
+  };
+  const MISS_TTL_MS = 24 * 60 * 60 * 1000; /* retry "not found" after 24 h */
+  const NUDGE_STEP = 0.5; /* seconds */
+  const MAX_OFFSET = 15;  /* clamp to ±15 s */
+
+  /* In-memory cache: lyricsKey -> record */
+  const memCache = new Map();
+
+  /* Current active track lyrics state */
+  const state = {
+    song: null,
+    audio: null,
+    lyricsKey: null,
+    mode: 'idle',        /* 'idle' | 'loading' | 'synced' | 'plain' | 'instrumental' | 'empty' */
+    lines: [],           /* [{ time: number, text: string, isInterlude: boolean }] */
+    plainLyrics: '',
+    activeIdx: -1,
+    offsetSec: 0,        /* +seconds delays lyrics later; -seconds pulls lyrics earlier */
+    expanded: false,
+    abortCtrl: null,
+    syncTimer: null,
+    userScrollUntil: 0,  /* timestamp until which auto-scroll yields to manual scrolling */
+    lastStripText: '',
+  };
+
+  /* ── Metadata Normalization Helpers ────────────────────────────────────── */
+
+  function makeLyricsKey(song) {
+    return `${normalize(song?.title || '')}|${normalize(song?.artist || '')}`;
+  }
+
+  function cleanTrackTitle(raw = '') {
+    return String(raw)
+      .replace(/[\(\[\{]\s*(feat\.?|ft\.?|featuring|with|prod\.?|official|audio|video|lyrics?|visualizer|clean|explicit|remix\s*audio)[^)\]\}]*[\)\]\}]/gi, '')
+      .replace(/\s+(feat\.?|ft\.?|featuring)\s+.*$/i, '')
+      .replace(/\s*[-–—]\s*(official\s*(audio|video|lyric\s*video)|single|audio|lyrics?)\s*$/i, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+
+  function cleanArtistName(raw = '') {
+    return String(raw)
+      .replace(/\s+(feat\.?|ft\.?|featuring)\s+.*$/i, '')
+      .replace(/\s*[,&/×x]\s+.*$/i, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+
+  function tokenSet(str = '') {
+    return new Set(
+      String(str)
+        .toLowerCase()
+        .replace(/[^a-z0-9\s]/g, ' ')
+        .split(/\s+/)
+        .filter(t => t.length > 1)
+    );
+  }
+
+  function overlapRatio(a, b) {
+    const sa = tokenSet(a);
+    const sb = tokenSet(b);
+    if (sa.size === 0 || sb.size === 0) return 0;
+    let hits = 0;
+    for (const t of sa) { if (sb.has(t)) hits++; }
+    return hits / Math.max(sa.size, sb.size);
+  }
+
+  function buildGeniusSearchUrl(song) {
+    const artist = cleanArtistName(song?.artist || '');
+    const title = cleanTrackTitle(song?.title || '');
+    const q = `${artist} ${title}`.trim() || (song?.title || '');
+    return `https://genius.com/search?q=${encodeURIComponent(q)}`;
+  }
+
+  /* ── LRC Parser ────────────────────────────────────────────────────────── */
+
+  /**
+   * Parses standard and multi-timestamp LRC text into a chronologically sorted
+   * array of { time, text, isInterlude } objects.
+   */
+  function parseLRC(lrcText = '') {
+    if (!lrcText || typeof lrcText !== 'string') return [];
+
+    const rawLines = lrcText.split(/\r?\n/);
+    let fileOffsetSec = 0;
+    const entries = [];
+
+    const offsetTagRe = /^\[offset:\s*([+-]?\d+)\s*\]$/i;
+    const timeTagRe = /\[(\d{1,3}):(\d{2})(?:[.:](\d{1,3}))?\]/g;
+
+    for (const raw of rawLines) {
+      const trimmed = raw.trim();
+      if (!trimmed) continue;
+
+      const offsetMatch = trimmed.match(offsetTagRe);
+      if (offsetMatch) {
+        /* Standard LRC [offset:ms]: positive = earlier, so subtract in seconds */
+        fileOffsetSec = -(parseInt(offsetMatch[1], 10) || 0) / 1000;
+        continue;
+      }
+
+      const times = [];
+      let match;
+      timeTagRe.lastIndex = 0;
+      while ((match = timeTagRe.exec(trimmed)) !== null) {
+        const mins = parseInt(match[1], 10);
+        const secs = parseInt(match[2], 10);
+        const fracRaw = match[3] || '0';
+        const frac = fracRaw.length === 3
+          ? parseInt(fracRaw, 10) / 1000
+          : fracRaw.length === 2
+            ? parseInt(fracRaw, 10) / 100
+            : parseInt(fracRaw, 10) / 10;
+        times.push(Math.max(0, mins * 60 + secs + frac + fileOffsetSec));
+      }
+
+      if (times.length === 0) continue; /* metadata tag like [ar:...] or plain text */
+
+      const text = trimmed.replace(timeTagRe, '').trim();
+      const isInterlude = text === '' || /^[•·♪♫.\-–—\s]+$/.test(text);
+
+      for (const t of times) {
+        entries.push({
+          time: t,
+          text: isInterlude ? '• • •' : text,
+          isInterlude,
+        });
+      }
+    }
+
+    entries.sort((a, b) => a.time - b.time);
+
+    /* Deduplicate consecutive interludes */
+    const cleaned = [];
+    for (const entry of entries) {
+      const prev = cleaned[cleaned.length - 1];
+      if (entry.isInterlude && (!prev || prev.isInterlude)) continue;
+      cleaned.push(entry);
+    }
+    return cleaned;
+  }
+
+  /* ── LRCLIB Multi-Stage Fetcher ────────────────────────────────────────── */
+
+  function scoreCandidate(item, cleanTitle, cleanArtist, fullArtist, duration) {
+    if (!item || (!item.syncedLyrics && !item.plainLyrics && !item.instrumental)) return -1;
+
+    const candTitle = normalize(item.trackName || item.name || '');
+    const candArtist = normalize(item.artistName || '');
+    const normTitle = normalize(cleanTitle);
+    const normArtist = normalize(cleanArtist);
+
+    const titleExact = candTitle === normTitle;
+    const titleSub = normTitle && (candTitle.includes(normTitle) || normTitle.includes(candTitle));
+    const titleSim = overlapRatio(cleanTitle, item.trackName || item.name || '');
+
+    const artistExact = candArtist === normArtist;
+    const artistSub = normArtist && (candArtist.includes(normArtist) || normArtist.includes(candArtist));
+    const artistSim = Math.max(
+      overlapRatio(cleanArtist, item.artistName || ''),
+      overlapRatio(fullArtist, item.artistName || '')
+    );
+
+    /* Strict gate so we never show lyrics for the wrong song */
+    if (!titleExact && !titleSub && titleSim < 0.5) return -1;
+    if (!artistExact && !artistSub && artistSim < 0.4) return -1;
+
+    let score = 0;
+    if (item.syncedLyrics) score += 120;
+    else if (item.plainLyrics) score += 40;
+    else if (item.instrumental) score += 20;
+
+    if (titleExact) score += 45;
+    else if (titleSub) score += 28;
+    else score += Math.round(titleSim * 25);
+
+    if (artistExact) score += 45;
+    else if (artistSub) score += 28;
+    else score += Math.round(artistSim * 25);
+
+    if (isFinite(duration) && duration > 0 && isFinite(item.duration) && item.duration > 0) {
+      const diff = Math.abs(duration - item.duration);
+      if (diff <= 3) score += 35;
+      else if (diff <= 8) score += 20;
+      else if (diff <= 15) score += 8;
+      else if (diff > 35) score -= 25;
+    }
+
+    return score;
+  }
+
+  function pickBestCandidate(list, cleanTitle, cleanArtist, fullArtist, duration) {
+    if (!Array.isArray(list) || list.length === 0) return null;
+    let best = null;
+    let bestScore = -1;
+    for (const item of list) {
+      const sc = scoreCandidate(item, cleanTitle, cleanArtist, fullArtist, duration);
+      if (sc > bestScore) {
+        bestScore = sc;
+        best = item;
+      }
+    }
+    return best;
+  }
+
+  async function fetchFromLRCLIB(song, audio, signal) {
+    const title = cleanTrackTitle(song.title || '');
+    const artist = cleanArtistName(song.artist || '');
+    const fullArtist = [song.artist, song.featuring].filter(Boolean).join(' ');
+    const album = (song.album || '').trim();
+    const duration = (audio && isFinite(audio.duration) && audio.duration > 0)
+      ? Math.round(audio.duration)
+      : null;
+
+    if (!title) return null;
+
+    /* Stage 1: Exact metadata lookup (/api/get) */
+    let plainFallback = null;
+    if (artist) {
+      try {
+        const params = new URLSearchParams({ track_name: title, artist_name: artist });
+        if (album) params.set('album_name', album);
+        if (duration) params.set('duration', String(duration));
+
+        const res = await fetch(`${LRCLIB_BASE}/get?${params.toString()}`, {
+          headers: LRCLIB_HEADERS,
+          signal,
+        });
+        if (res.ok) {
+          const exact = await res.json();
+          if (exact?.syncedLyrics || exact?.instrumental) return exact;
+          if (exact?.plainLyrics) plainFallback = exact;
+        }
+      } catch (err) {
+        if (err.name === 'AbortError') throw err;
+      }
+    }
+
+    /* Stage 2: Structured search (/api/search?track_name=&artist_name=) */
+    if (artist) {
+      try {
+        const params = new URLSearchParams({ track_name: title, artist_name: artist });
+        const res = await fetch(`${LRCLIB_BASE}/search?${params.toString()}`, {
+          headers: LRCLIB_HEADERS,
+          signal,
+        });
+        if (res.ok) {
+          const list = await res.json();
+          const best = pickBestCandidate(list, title, artist, fullArtist, duration);
+          if (best?.syncedLyrics || best?.instrumental) return best;
+          if (best?.plainLyrics && !plainFallback) plainFallback = best;
+        }
+      } catch (err) {
+        if (err.name === 'AbortError') throw err;
+      }
+    }
+
+    /* Stage 3: Broad keyword search (/api/search?q=) */
+    try {
+      const q = `${artist} ${title}`.trim();
+      const res = await fetch(`${LRCLIB_BASE}/search?q=${encodeURIComponent(q)}`, {
+        headers: LRCLIB_HEADERS,
+        signal,
+      });
+      if (res.ok) {
+        const list = await res.json();
+        const best = pickBestCandidate(list, title, artist, fullArtist, duration);
+        if (best?.syncedLyrics || best?.instrumental) return best;
+        if (best?.plainLyrics && !plainFallback) plainFallback = best;
+      }
+    } catch (err) {
+      if (err.name === 'AbortError') throw err;
+    }
+
+    return plainFallback;
+  }
+
+  /* ── Cache Helpers (Memory + IndexedDB with non-blocking timeout) ──────── */
+
+  function withTimeout(promise, ms, fallback = null) {
+    return new Promise(resolve => {
+      let settled = false;
+      const timer = setTimeout(() => {
+        if (!settled) { settled = true; resolve(fallback); }
+      }, ms);
+      Promise.resolve(promise)
+        .then(val => { if (!settled) { settled = true; clearTimeout(timer); resolve(val); } })
+        .catch(() => { if (!settled) { settled = true; clearTimeout(timer); resolve(fallback); } });
+    });
+  }
+
+  async function readCache(lyricsKey) {
+    if (memCache.has(lyricsKey)) return memCache.get(lyricsKey);
+    if (typeof SJrIDB !== 'undefined' && typeof SJrIDB.getLyrics === 'function') {
+      /* Guard with 400ms timeout so a blocked IDB v1→v2 upgrade in another tab
+         or restricted private-mode storage can NEVER stall lyrics fetching. */
+      const rec = await withTimeout(SJrIDB.getLyrics(lyricsKey), 400, null);
+      if (rec) {
+        if (rec.source === 'none') {
+          const age = Date.now() - new Date(rec.cachedAt || 0).getTime();
+          if (age > MISS_TTL_MS) return null;
+        }
+        memCache.set(lyricsKey, rec);
+        return rec;
+      }
+    }
+    return null;
+  }
+
+  function writeCache(record) {
+    memCache.set(record.lyricsKey, record);
+    if (typeof SJrIDB !== 'undefined' && typeof SJrIDB.putLyrics === 'function') {
+      /* Non-blocking background write — never delay rendering lyrics on IDB */
+      SJrIDB.putLyrics(record).catch(() => { });
+    }
+  }
+
+  function persistOffset(lyricsKey, offsetSec) {
+    const cached = memCache.get(lyricsKey);
+    if (cached) cached.offsetSec = offsetSec;
+    if (typeof SJrIDB !== 'undefined' && typeof SJrIDB.updateLyricsOffset === 'function') {
+      SJrIDB.updateLyricsOffset(lyricsKey, offsetSec).catch(() => { });
+    }
+  }
+
+  /* ── UI Rendering Helpers ──────────────────────────────────────────────── */
+
+  function formatOffset(sec) {
+    const rounded = Math.round(sec * 10) / 10;
+    if (rounded === 0) return '0.0s';
+    return `${rounded > 0 ? '+' : '−'}${Math.abs(rounded).toFixed(1)}s`;
+  }
+
+  function updateOffsetUI() {
+    if (!syncNudgeWrap) return;
+    const isSynced = state.mode === 'synced';
+    syncNudgeWrap.classList.toggle('d-none', !isSynced);
+    if (!isSynced) return;
+    offsetResetBtn.textContent = formatOffset(state.offsetSec);
+    offsetResetBtn.classList.toggle('is-shifted', Math.abs(state.offsetSec) >= 0.05);
+  }
+
+  function setStripText(text, { muted = false, animate = true } = {}) {
+    if (!text) {
+      stripBtn.classList.add('d-none');
+      state.lastStripText = '';
+      return;
+    }
+    stripBtn.classList.remove('d-none');
+    stripLineEl.classList.toggle('is-muted', muted);
+    if (text === state.lastStripText) return;
+    state.lastStripText = text;
+    stripLineEl.textContent = text;
+
+    if (animate) {
+      stripLineEl.classList.remove('lyric-animate');
+      void stripLineEl.offsetWidth; /* force reflow for smooth keyframe retrigger */
+      stripLineEl.classList.add('lyric-animate');
+    }
+  }
+
+  function setBadge(label, variant = '') {
+    statusLabelEl.textContent = label;
+    badgeEl.className = 'np-lyrics-badge' + (variant ? ` ${variant}` : '');
+  }
+
+  function setToggleVisual({ loading = false, available = false } = {}) {
+    if (!toggleBtn) return;
+    toggleBtn.classList.toggle('is-loading', loading);
+    toggleBtn.classList.toggle('has-lyrics', available);
+  }
+
+  function renderDrawerContent() {
+    const song = state.song;
+    const geniusUrl = buildGeniusSearchUrl(song);
+    const isScrollable = (state.mode === 'synced' && state.lines.length > 0) ||
+      (state.mode === 'plain' && !!state.plainLyrics);
+    bodyEl.classList.toggle('is-scrollable-lyrics', isScrollable);
+
+    if (state.mode === 'loading') {
+      setBadge('Searching…');
+      updateOffsetUI();
+      setToggleVisual({ loading: true, available: false });
+      bodyEl.innerHTML = `
+        <div class="np-lyrics-state">
+          <div class="np-lyrics-spinner" aria-hidden="true"></div>
+          <span>Finding synced lyrics for <strong>${escHtml(song?.title || 'track')}</strong>…</span>
+        </div>`;
+      return;
+    }
+
+    if (state.mode === 'synced' && state.lines.length > 0) {
+      setBadge('Synced Lyrics', 'is-synced');
+      updateOffsetUI();
+      setToggleVisual({ loading: false, available: true });
+
+      const linesHtml = state.lines.map((line, i) => `
+        <button type="button"
+          class="np-lyric-line${line.isInterlude ? ' is-interlude' : ''}"
+          data-lyric-idx="${i}"
+          data-lyric-time="${line.time.toFixed(3)}"
+          title="Jump to ${Math.floor(line.time / 60)}:${String(Math.floor(line.time % 60)).padStart(2, '0')}">
+          ${escHtml(line.text)}
+        </button>`).join('');
+
+      bodyEl.innerHTML = `
+        <div class="np-lyrics-list">${linesHtml}</div>
+        <div class="np-lyrics-footer">
+          <span>Synced via LRCLIB &bull; Tap any line to seek</span>
+          <a href="${escAttr(geniusUrl)}" target="_blank" rel="noopener noreferrer" class="np-lyrics-footer-link">
+            View on Genius <i class="bi bi-box-arrow-up-right"></i>
+          </a>
+        </div>`;
+      bodyEl.scrollTop = 0;
+      return;
+    }
+
+    if (state.mode === 'plain' && state.plainLyrics) {
+      setBadge('Plain Lyrics', 'is-plain');
+      updateOffsetUI();
+      setToggleVisual({ loading: false, available: true });
+
+      bodyEl.innerHTML = `
+        <div class="np-lyric-plain">${escHtml(state.plainLyrics.trim())}</div>
+        <div class="np-lyrics-footer">
+          <span>Unsynced lyrics via LRCLIB</span>
+          <a href="${escAttr(geniusUrl)}" target="_blank" rel="noopener noreferrer" class="np-lyrics-footer-link">
+            View on Genius <i class="bi bi-box-arrow-up-right"></i>
+          </a>
+        </div>`;
+      bodyEl.scrollTop = 0;
+      return;
+    }
+
+    if (state.mode === 'instrumental') {
+      setBadge('Instrumental', 'is-plain');
+      updateOffsetUI();
+      setToggleVisual({ loading: false, available: true });
+
+      bodyEl.innerHTML = `
+        <div class="np-lyrics-state">
+          <i class="bi bi-soundwave"></i>
+          <span><strong>Instrumental Track</strong></span>
+          <span class="np-lyrics-state-sub">Sit back and enjoy the music — no vocal lyrics for this track.</span>
+        </div>`;
+      return;
+    }
+
+    /* 'empty' — not found */
+    setBadge('Lyrics Unavailable');
+    updateOffsetUI();
+    setToggleVisual({ loading: false, available: false });
+
+    bodyEl.innerHTML = `
+      <div class="np-lyrics-state">
+        <i class="bi bi-music-note-list"></i>
+        <span><strong>No synced lyrics found</strong></span>
+        <span class="np-lyrics-state-sub">
+          We couldn't find lyrics for "${escHtml(song?.title || 'this song')}" in LRCLIB yet.
+        </span>
+        <a href="${escAttr(geniusUrl)}" target="_blank" rel="noopener noreferrer" class="np-genius-btn">
+          <i class="bi bi-search"></i>
+          <span>Search on Genius</span>
+          <i class="bi bi-box-arrow-up-right" style="font-size:.75rem"></i>
+        </a>
+      </div>`;
+  }
+
+  /* ── Binary Search & Line Synchronization ──────────────────────────────── */
+
+  function findActiveLineIndex(lines, effectiveTime) {
+    if (!lines.length) return -1;
+    if (effectiveTime < lines[0].time) return -1;
+
+    let lo = 0;
+    let hi = lines.length - 1;
+    let ans = 0;
+    while (lo <= hi) {
+      const mid = (lo + hi) >> 1;
+      if (lines[mid].time <= effectiveTime) {
+        ans = mid;
+        lo = mid + 1;
+      } else {
+        hi = mid - 1;
+      }
+    }
+    return ans;
+  }
+
+  function centerActiveLineInDrawer(lineEl, instant = false) {
+    if (!state.expanded || !lineEl) return;
+    if (!instant && performance.now() < state.userScrollUntil) return;
+
+    const targetTop = lineEl.offsetTop - (bodyEl.clientHeight / 2) + (lineEl.clientHeight / 2);
+    bodyEl.scrollTo({
+      top: Math.max(0, targetTop),
+      behavior: instant ? 'auto' : 'smooth',
+    });
+  }
+
+  function syncActiveLyric(forceScroll = false) {
+    if (state.mode !== 'synced' || !state.audio || state.lines.length === 0) return;
+
+    /* Positive offsetSec shifts lyrics LATER → effectiveTime = currentTime - offsetSec */
+    const effectiveTime = state.audio.currentTime - state.offsetSec;
+    const idx = findActiveLineIndex(state.lines, effectiveTime);
+
+    if (idx === state.activeIdx && !forceScroll) return;
+    state.activeIdx = idx;
+
+    /* Update compact single-line ticker */
+    if (idx === -1) {
+      const firstVocal = state.lines.find(l => !l.isInterlude);
+      setStripText(firstVocal ? `♪ ${firstVocal.text}` : '♪ Instrumental intro…', { muted: true });
+    } else {
+      const current = state.lines[idx];
+      if (current.isInterlude) {
+        setStripText('♪  •  •  •', { muted: true });
+      } else {
+        setStripText(current.text, { muted: false });
+      }
+    }
+
+    /* Update expanded drawer line highlights + center scroll */
+    const lineEls = bodyEl.querySelectorAll('.np-lyric-line');
+    let activeEl = null;
+    lineEls.forEach((el, i) => {
+      el.classList.toggle('is-past', idx >= 0 && i < idx);
+      const isNow = i === idx;
+      el.classList.toggle('is-active', isNow);
+      if (isNow) activeEl = el;
+    });
+
+    if (activeEl) centerActiveLineInDrawer(activeEl, forceScroll);
+  }
+
+  function startSyncLoop() {
+    stopSyncLoop();
+    if (state.mode !== 'synced') return;
+    state.syncTimer = setInterval(() => {
+      if (!state.audio || state.audio.paused) return;
+      syncActiveLyric(false);
+    }, 120);
+  }
+
+  function stopSyncLoop() {
+    if (state.syncTimer !== null) {
+      clearInterval(state.syncTimer);
+      state.syncTimer = null;
+    }
+  }
+
+  /* ── Expand / Collapse Controls ────────────────────────────────────────── */
+
+  function expandLyrics() {
+    if (state.expanded) return;
+    state.expanded = true;
+    dock.classList.add('np-lyrics-expanded');
+    drawer.setAttribute('aria-hidden', 'false');
+    stripBtn.setAttribute('aria-expanded', 'true');
+    toggleBtn?.setAttribute('aria-expanded', 'true');
+    state.userScrollUntil = 0;
+
+    /* Center the active lyric line once the drawer expansion starts */
+    if (state.mode === 'synced') {
+      requestAnimationFrame(() => syncActiveLyric(true));
+      setTimeout(() => syncActiveLyric(true), 260);
+    }
+  }
+
+  function collapseLyrics() {
+    if (!state.expanded) return;
+    state.expanded = false;
+    dock.classList.remove('np-lyrics-expanded');
+    drawer.setAttribute('aria-hidden', 'true');
+    stripBtn.setAttribute('aria-expanded', 'false');
+    toggleBtn?.setAttribute('aria-expanded', 'false');
+  }
+
+  function toggleLyrics() {
+    if (state.expanded) collapseLyrics();
+    else expandLyrics();
+  }
+
+  /* ── Apply Loaded Record to State & UI ─────────────────────────────────── */
+
+  function applyLyricsRecord(record) {
+    state.offsetSec = typeof record?.offsetSec === 'number' ? record.offsetSec : 0;
+    state.activeIdx = -1;
+    state.lines = [];
+    state.plainLyrics = '';
+
+    if (record?.syncedLyrics) {
+      const parsed = parseLRC(record.syncedLyrics);
+      if (parsed.length > 0) {
+        state.mode = 'synced';
+        state.lines = parsed;
+        renderDrawerContent();
+        syncActiveLyric(true);
+        startSyncLoop();
+        return;
+      }
+    }
+
+    if (record?.plainLyrics && record.plainLyrics.trim()) {
+      state.mode = 'plain';
+      state.plainLyrics = record.plainLyrics;
+      stopSyncLoop();
+      renderDrawerContent();
+      setStripText('Lyrics available — tap to read full lyrics', { muted: true });
+      return;
+    }
+
+    if (record?.instrumental) {
+      state.mode = 'instrumental';
+      stopSyncLoop();
+      renderDrawerContent();
+      setStripText('Instrumental track', { muted: true });
+      return;
+    }
+
+    state.mode = 'empty';
+    stopSyncLoop();
+    renderDrawerContent();
+    setStripText('No synced lyrics — tap to search on Genius', { muted: true });
+  }
+
+  /* ── Load Lyrics for Active Song ───────────────────────────────────────── */
+
+  async function loadLyricsForSong(song, audio) {
+    if (!song) return;
+
+    const key = makeLyricsKey(song);
+    const sameTrack = key === state.lyricsKey && state.mode !== 'idle';
+
+    state.song = song;
+    state.audio = audio;
+
+    /* Same track resumed — just keep syncing without re-fetching */
+    if (sameTrack) {
+      if (state.mode === 'synced') {
+        syncActiveLyric(false);
+        startSyncLoop();
+      }
+      return;
+    }
+
+    /* Cancel any previous in-flight request */
+    if (state.abortCtrl) {
+      state.abortCtrl.abort();
+      state.abortCtrl = null;
+    }
+    stopSyncLoop();
+
+    state.lyricsKey = key;
+    state.activeIdx = -1;
+    state.lines = [];
+    state.plainLyrics = '';
+    state.offsetSec = 0;
+
+    /* 1. Check cache (memory → IndexedDB) */
+    const cached = await readCache(key);
+    if (cached && state.lyricsKey === key) {
+      applyLyricsRecord(cached);
+      return;
+    }
+
+    /* Offline with no cached lyrics — don't poison cache with a miss */
+    if (!navigator.onLine) {
+      applyLyricsRecord({ lyricsKey: key, source: 'none', offsetSec: 0 });
+      return;
+    }
+
+    /* 2. Show subtle loading state */
+    state.mode = 'loading';
+    renderDrawerContent();
+    setStripText('Finding synced lyrics…', { muted: true });
+
+    const ctrl = new AbortController();
+    state.abortCtrl = ctrl;
+
+    try {
+      const result = await fetchFromLRCLIB(song, audio, ctrl.signal);
+      if (ctrl.signal.aborted || state.lyricsKey !== key) return;
+
+      const record = {
+        lyricsKey: key,
+        syncedLyrics: result?.syncedLyrics || null,
+        plainLyrics: result?.plainLyrics || null,
+        instrumental: !!result?.instrumental,
+        source: result ? 'lrclib' : 'none',
+        offsetSec: 0,
+        cachedAt: new Date().toISOString(),
+      };
+
+      if (result || navigator.onLine) writeCache(record);
+      if (state.lyricsKey === key) applyLyricsRecord(record);
+    } catch (err) {
+      if (err?.name === 'AbortError') return;
+      console.warn('[Lyrics] LRCLIB lookup failed:', err?.message || err);
+      if (state.lyricsKey === key) {
+        applyLyricsRecord({ lyricsKey: key, source: 'none', offsetSec: 0 });
+      }
+    } finally {
+      if (state.abortCtrl === ctrl) state.abortCtrl = null;
+    }
+  }
+
+  /* ── Event Wiring ──────────────────────────────────────────────────────── */
+
+  /* Trigger automatic lyrics fetch whenever a song starts playing */
+  document.addEventListener('sjr:playbackstart', (e) => {
+    const song = e.detail?.song || pbState.queue[pbState.index];
+    const audio = e.detail?.audio || pbState.nodes[pbState.index];
+    if (song && audio) loadLyricsForSong(song, audio);
+  });
+
+  /* Stop high-frequency sync timer while paused or ended */
+  function handlePauseOrEnd(e) {
+    if (!e.target?.classList?.contains('card-audio')) return;
+    setTimeout(() => {
+      for (const node of globalAudioRegistry) {
+        if (!node.paused) return;
+      }
+      stopSyncLoop();
+    }, 40);
+  }
+  document.addEventListener('pause', handlePauseOrEnd, true);
+  document.addEventListener('ended', handlePauseOrEnd, true);
+
+  /* Immediate sync on audio timeupdate & seeked */
+  document.addEventListener('timeupdate', (e) => {
+    if (e.target === state.audio) syncActiveLyric(false);
+  }, true);
+
+  document.addEventListener('seeked', (e) => {
+    if (e.target === state.audio) {
+      state.userScrollUntil = 0;
+      syncActiveLyric(true);
+    }
+  }, true);
+
+  /* Collapse when dock is closed */
+  document.addEventListener('sjr:dockclose', () => {
+    stopSyncLoop();
+    collapseLyrics();
+  });
+
+  /* Click on compact lyric strip or lyrics icon expands/toggles drawer */
+  stripBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    expandLyrics();
+  });
+
+  toggleBtn?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    toggleLyrics();
+  });
+
+  collapseBtn?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    collapseLyrics();
+  });
+
+  /* Collapse when clicking anywhere outside the Floating Glass Now-Playing Dock */
+  document.addEventListener('pointerdown', (e) => {
+    if (!state.expanded) return;
+    if (dock.contains(e.target)) return;
+    collapseLyrics();
+  });
+
+  /* Escape key collapses the lyrics drawer */
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && state.expanded) {
+      collapseLyrics();
+    }
+  });
+
+  /* Tap any synced lyric line to seek the song directly to that line */
+  bodyEl.addEventListener('click', (e) => {
+    const lineBtn = e.target.closest('.np-lyric-line');
+    if (!lineBtn || !state.audio) return;
+    const rawTime = parseFloat(lineBtn.dataset.lyricTime);
+    if (!isFinite(rawTime)) return;
+
+    const targetTime = Math.max(0, rawTime + state.offsetSec);
+    const maxTime = isFinite(state.audio.duration) ? state.audio.duration : targetTime;
+    _beginIntentionalTransition();
+    state.audio.currentTime = Math.min(maxTime, targetTime);
+    if (state.audio.paused) {
+      state.audio.play().catch(err => console.warn('[Lyrics] seek-play blocked:', err));
+    }
+    state.userScrollUntil = 0;
+    syncActiveLyric(true);
+  });
+
+  /* Pause auto-scroll briefly while user manually scrolls the lyrics sheet */
+  const markManualScroll = () => {
+    state.userScrollUntil = performance.now() + 3500;
+  };
+  bodyEl.addEventListener('wheel', markManualScroll, { passive: true });
+  bodyEl.addEventListener('touchstart', markManualScroll, { passive: true });
+
+  /* Sync-offset nudge buttons (-0.5s / reset / +0.5s) */
+  function adjustOffset(delta) {
+    if (state.mode !== 'synced') return;
+    const next = Math.max(-MAX_OFFSET, Math.min(MAX_OFFSET, Math.round((state.offsetSec + delta) * 10) / 10));
+    state.offsetSec = next;
+    updateOffsetUI();
+    state.userScrollUntil = 0;
+    syncActiveLyric(true);
+    if (state.lyricsKey) persistOffset(state.lyricsKey, next);
+  }
+
+  offsetMinusBtn?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    adjustOffset(-NUDGE_STEP);
+  });
+
+  offsetPlusBtn?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    adjustOffset(NUDGE_STEP);
+  });
+
+  offsetResetBtn?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (state.mode !== 'synced' || state.offsetSec === 0) return;
+    state.offsetSec = 0;
+    updateOffsetUI();
+    state.userScrollUntil = 0;
+    syncActiveLyric(true);
+    if (state.lyricsKey) persistOffset(state.lyricsKey, 0);
   });
 
 })();

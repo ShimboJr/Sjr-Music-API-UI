@@ -1879,6 +1879,522 @@ audio.card-audio {
   opacity: .5;
 }
 
+/* ═══════════════════════════════════════════════
+   NOW-PLAYING DOCK — SYNCED LYRICS (COMPACT + EXPANDED)
+   ═══════════════════════════════════════════════ */
+
+/* Expanded dock glow & width refinement */
+.now-playing-dock.np-lyrics-expanded {
+  z-index: 9050;
+  border-color: rgba(168, 85, 247, .34);
+  border-top-color: rgba(245, 194, 73, .36);
+  box-shadow:
+    0 28px 72px rgba(0, 0, 0, .82),
+    0 0 60px rgba(124, 58, 237, .28),
+    0 0 32px rgba(245, 194, 73, .1),
+    inset 0 1px 0 rgba(255, 255, 255, .12);
+}
+
+/* ── Lyrics toggle button inside transport row ── */
+.np-btn-lyrics {
+  width: 34px;
+  height: 34px;
+  background: rgba(255, 255, 255, .05);
+  border: 1px solid rgba(255, 255, 255, .08);
+  color: var(--text-2);
+  font-size: .95rem;
+}
+
+.np-btn-lyrics:hover {
+  color: var(--gold);
+  border-color: rgba(245, 194, 73, .38);
+  background: rgba(245, 194, 73, .1);
+}
+
+.np-btn-lyrics.has-lyrics {
+  color: var(--accent-soft);
+  border-color: rgba(168, 85, 247, .34);
+  background: rgba(124, 58, 237, .14);
+}
+
+.np-btn-lyrics[aria-expanded="true"] {
+  color: #0b0816;
+  background: linear-gradient(135deg, var(--gold), #e09b1a);
+  border-color: transparent;
+  box-shadow: 0 4px 16px rgba(245, 194, 73, .38);
+}
+
+.np-btn-lyrics.is-loading {
+  animation: lyricsBtnPulse 1.3s ease-in-out infinite;
+}
+
+@keyframes lyricsBtnPulse {
+  0%, 100% { opacity: .6; }
+  50%      { opacity: 1; }
+}
+
+/* ── Compact Live Lyric Ticker Strip ─────────── */
+.np-lyrics-strip {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: .65rem;
+  padding: .52rem 1rem;
+  background: linear-gradient(
+    90deg,
+    rgba(124, 58, 237, .12) 0%,
+    rgba(245, 194, 73, .06) 50%,
+    rgba(124, 58, 237, .12) 100%
+  );
+  border: none;
+  border-bottom: 1px solid rgba(255, 255, 255, .06);
+  color: var(--text-1);
+  cursor: pointer;
+  text-align: left;
+  transition: background .22s ease, max-height .28s ease, opacity .22s ease, padding .28s ease;
+  max-height: 44px;
+  overflow: hidden;
+}
+
+.np-lyrics-strip:hover {
+  background: linear-gradient(
+    90deg,
+    rgba(124, 58, 237, .22) 0%,
+    rgba(245, 194, 73, .11) 50%,
+    rgba(124, 58, 237, .22) 100%
+  );
+}
+
+/* Hide compact ticker strip cleanly while full drawer is expanded */
+.now-playing-dock.np-lyrics-expanded .np-lyrics-strip {
+  max-height: 0;
+  opacity: 0;
+  padding-top: 0;
+  padding-bottom: 0;
+  border-bottom-color: transparent;
+  pointer-events: none;
+}
+
+.np-lyrics-strip-icon {
+  color: var(--gold);
+  font-size: .82rem;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+}
+
+.np-lyrics-strip-text {
+  flex: 1;
+  min-width: 0;
+  font-family: var(--font-display);
+  font-size: .84rem;
+  font-weight: 600;
+  letter-spacing: -.01em;
+  color: var(--text-1);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.np-lyrics-strip-text.is-muted {
+  color: var(--text-2);
+  font-weight: 500;
+}
+
+.np-lyrics-strip-text.lyric-animate {
+  animation: npLyricFadeUp .28s cubic-bezier(.22, 1, .36, 1);
+}
+
+@keyframes npLyricFadeUp {
+  from { opacity: 0; transform: translateY(6px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+.np-lyrics-strip-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: .32rem;
+  flex-shrink: 0;
+  color: var(--text-3);
+  font-size: .7rem;
+  transition: color .2s ease;
+}
+
+.np-lyrics-strip:hover .np-lyrics-strip-hint {
+  color: var(--gold);
+}
+
+.np-lyrics-strip-pill {
+  font-family: var(--font-display);
+  font-size: .64rem;
+  font-weight: 700;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  padding: .16em .55em;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, .07);
+  border: 1px solid rgba(255, 255, 255, .1);
+}
+
+/* ── Expandable Full Lyrics Drawer ───────────── */
+.np-lyrics-drawer {
+  display: flex;
+  flex-direction: column;
+  height: 0;
+  max-height: 0;
+  opacity: 0;
+  overflow: hidden;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 80% 50% at 50% 0%, rgba(124, 58, 237, .18) 0%, transparent 72%),
+    radial-gradient(ellipse 55% 40% at 85% 95%, rgba(245, 194, 73, .08) 0%, transparent 65%),
+    rgba(10, 10, 20, .78);
+  border-bottom: 1px solid transparent;
+  transition:
+    height .36s cubic-bezier(.22, 1, .36, 1),
+    max-height .36s cubic-bezier(.22, 1, .36, 1),
+    opacity .26s ease,
+    border-color .26s ease;
+}
+
+.now-playing-dock.np-lyrics-expanded .np-lyrics-drawer {
+  height: 44vh;
+  max-height: 440px;
+  min-height: 280px;
+  opacity: 1;
+  pointer-events: auto;
+  border-bottom-color: rgba(255, 255, 255, .08);
+}
+
+.np-lyrics-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .75rem;
+  padding: .72rem 1rem .62rem;
+  border-bottom: 1px solid rgba(255, 255, 255, .07);
+  flex-shrink: 0;
+}
+
+.np-lyrics-header-left,
+.np-lyrics-header-right {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+}
+
+.np-lyrics-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: .4rem;
+  padding: .24rem .72rem;
+  border-radius: 999px;
+  background: rgba(124, 58, 237, .16);
+  border: 1px solid rgba(168, 85, 247, .34);
+  color: var(--accent-soft);
+  font-family: var(--font-display);
+  font-size: .7rem;
+  font-weight: 700;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+}
+
+.np-lyrics-badge.is-synced {
+  background: rgba(245, 194, 73, .12);
+  border-color: rgba(245, 194, 73, .34);
+  color: var(--gold);
+}
+
+.np-lyrics-badge.is-plain {
+  background: rgba(45, 212, 191, .1);
+  border-color: rgba(45, 212, 191, .3);
+  color: var(--teal);
+}
+
+/* ── Sync-Offset Nudge Control (-0.5s | 0.0s | +0.5s) ── */
+.np-sync-nudge {
+  display: inline-flex;
+  align-items: center;
+  background: rgba(255, 255, 255, .045);
+  border: 1px solid rgba(255, 255, 255, .1);
+  border-radius: 999px;
+  padding: 2px;
+  gap: 2px;
+}
+
+.np-nudge-btn,
+.np-nudge-value {
+  background: transparent;
+  border: none;
+  color: var(--text-2);
+  font-family: var(--font);
+  font-size: .7rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  padding: .22rem .5rem;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background .18s ease, color .18s ease;
+  line-height: 1.2;
+}
+
+.np-nudge-btn:hover {
+  background: rgba(255, 255, 255, .12);
+  color: var(--text-1);
+}
+
+.np-nudge-value {
+  min-width: 42px;
+  text-align: center;
+  color: var(--text-3);
+  font-size: .68rem;
+}
+
+.np-nudge-value:hover {
+  color: var(--text-1);
+  background: rgba(255, 255, 255, .08);
+}
+
+.np-nudge-value.is-shifted {
+  color: var(--gold);
+  background: rgba(245, 194, 73, .14);
+}
+
+/* ── Scrollable Lyrics Body ── */
+.np-lyrics-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 1.25rem 1.35rem 1.5rem;
+  scroll-behavior: smooth;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+}
+
+/* Soft edge fade mask ONLY for scrolling synced/plain lyrics (keeps empty/Genius CTA 100% crisp) */
+.np-lyrics-body.is-scrollable-lyrics {
+  display: block;
+  padding: 2.2rem 1.35rem 4rem;
+  mask-image: linear-gradient(180deg, transparent 0%, #000 11%, #000 86%, transparent 100%);
+  -webkit-mask-image: linear-gradient(180deg, transparent 0%, #000 11%, #000 86%, transparent 100%);
+}
+
+.np-lyrics-body::-webkit-scrollbar {
+  width: 5px;
+}
+
+.np-lyrics-body::-webkit-scrollbar-thumb {
+  background: rgba(168, 85, 247, .3);
+  border-radius: 999px;
+}
+
+/* Synced clickable lyric lines */
+.np-lyric-line {
+  display: block;
+  width: 100%;
+  background: transparent;
+  border: none;
+  padding: .46rem .8rem;
+  margin: .12rem 0;
+  border-radius: 12px;
+  font-family: var(--font-display);
+  font-size: 1.02rem;
+  font-weight: 600;
+  line-height: 1.48;
+  color: rgba(226, 232, 240, .42);
+  cursor: pointer;
+  text-align: center;
+  transition:
+    color .28s ease,
+    transform .3s cubic-bezier(.22, 1, .36, 1),
+    text-shadow .28s ease,
+    background .2s ease;
+}
+
+.np-lyric-line:hover {
+  color: rgba(248, 250, 252, .82);
+  background: rgba(255, 255, 255, .04);
+}
+
+.np-lyric-line.is-past {
+  color: rgba(148, 163, 184, .28);
+}
+
+.np-lyric-line.is-active {
+  color: #ffffff;
+  font-size: 1.2rem;
+  font-weight: 800;
+  transform: scale(1.025);
+  text-shadow:
+    0 0 24px rgba(245, 194, 73, .36),
+    0 0 16px rgba(168, 85, 247, .34);
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(124, 58, 237, .14) 30%,
+    rgba(245, 194, 73, .11) 70%,
+    transparent 100%
+  );
+}
+
+.np-lyric-line.is-interlude {
+  font-size: .9rem;
+  letter-spacing: .35em;
+  opacity: .55;
+}
+
+/* Plain (unsynced) lyrics lines */
+.np-lyric-plain {
+  font-family: var(--font);
+  font-size: .95rem;
+  font-weight: 500;
+  line-height: 1.85;
+  color: rgba(241, 245, 249, .82);
+  white-space: pre-wrap;
+  max-width: 560px;
+  margin: 0 auto;
+}
+
+/* Empty / Loading / Not-Found state inside drawer */
+.np-lyrics-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: .65rem;
+  flex: 1;
+  padding: 1rem;
+  color: var(--text-2);
+  font-size: .92rem;
+}
+
+.np-lyrics-state > i {
+  font-size: 1.85rem;
+  color: var(--accent-soft);
+  opacity: .75;
+}
+
+.np-lyrics-state-sub {
+  font-size: .8rem;
+  color: var(--text-3);
+  max-width: 340px;
+  line-height: 1.5;
+}
+
+/* Genius fallback CTA button */
+.np-genius-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: .45rem;
+  margin-top: .35rem;
+  padding: .52rem 1.2rem;
+  border-radius: 999px;
+  background: rgba(245, 194, 73, .13);
+  border: 1px solid rgba(245, 194, 73, .42);
+  color: var(--gold);
+  font-family: var(--font-display);
+  font-size: .82rem;
+  font-weight: 700;
+  text-decoration: none;
+  transition: var(--transition);
+}
+
+.np-genius-btn:hover {
+  background: linear-gradient(135deg, var(--gold), #e09b1a);
+  color: #0b0816;
+  border-color: transparent;
+  box-shadow: 0 6px 22px rgba(245, 194, 73, .35);
+  transform: translateY(-1px);
+}
+
+/* Subtle attribution + Genius footer at end of loaded lyrics */
+.np-lyrics-footer {
+  margin-top: 2rem;
+  padding-top: 1rem;
+  border-top: 1px solid rgba(255, 255, 255, .06);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: .5rem .85rem;
+  font-size: .74rem;
+  color: var(--text-3);
+}
+
+.np-lyrics-footer-link {
+  color: var(--gold);
+  text-decoration: none;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: .25rem;
+  transition: opacity .18s ease;
+}
+
+.np-lyrics-footer-link:hover {
+  opacity: .82;
+  text-decoration: underline;
+  color: var(--gold);
+}
+
+/* Loading shimmer dots */
+.np-lyrics-spinner {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 2.5px solid rgba(255, 255, 255, .1);
+  border-top-color: var(--gold);
+  border-right-color: var(--accent-2);
+  animation: loaderSpin .9s linear infinite;
+}
+
+@media (max-width: 767.98px) {
+  .now-playing-dock.np-lyrics-expanded .np-lyrics-drawer {
+    height: 50vh;
+    max-height: 460px;
+    min-height: 260px;
+  }
+
+  .np-lyrics-body {
+    padding: 1.6rem .9rem 3.4rem;
+  }
+
+  .np-lyric-line {
+    font-size: .95rem;
+    padding: .4rem .5rem;
+  }
+
+  .np-lyric-line.is-active {
+    font-size: 1.1rem;
+  }
+
+  .np-lyrics-strip {
+    padding: .46rem .78rem;
+    gap: .5rem;
+  }
+
+  .np-lyrics-strip-text {
+    font-size: .8rem;
+  }
+
+  .np-lyrics-strip-pill {
+    display: none;
+  }
+
+  .np-lyrics-header {
+    padding: .62rem .78rem .56rem;
+    gap: .4rem;
+  }
+
+  .np-nudge-btn,
+  .np-nudge-value {
+    padding: .2rem .4rem;
+    font-size: .66rem;
+  }
+}
+
 /* ── Scrollbar (Bootstrap 5 handles .d-none and responsive display utilities) ── */
 ::-webkit-scrollbar {
   width: 8px;

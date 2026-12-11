@@ -25,13 +25,14 @@
 const SJrIDB = (() => {
 
   const DB_NAME    = 'sjrmusic-db';
-  const DB_VERSION = 1;
+  const DB_VERSION = 2;
 
   /* ── Object store names ─────────────────────── */
-  const STORE_SONGS    = 'songs';          /* Music catalogue metadata */
-  const STORE_FAVS     = 'favourites';     /* Favourited songs */
-  const STORE_DOWNLOADS = 'downloads';     /* Offline-available songs */
-  const STORE_PENDING  = 'pendingPlays';   /* Unsynced play events */
+  const STORE_SONGS     = 'songs';          /* Music catalogue metadata */
+  const STORE_FAVS      = 'favourites';     /* Favourited songs */
+  const STORE_DOWNLOADS = 'downloads';      /* Offline-available songs */
+  const STORE_PENDING   = 'pendingPlays';   /* Unsynced play events */
+  const STORE_LYRICS    = 'lyrics';         /* Cached synced/plain lyrics + sync offsets */
 
   let _db = null; /* singleton connection */
 
@@ -78,6 +79,12 @@ const SJrIDB = (() => {
         if (!db.objectStoreNames.contains(STORE_PENDING)) {
           const pp = db.createObjectStore(STORE_PENDING, { keyPath: 'eventId' });
           pp.createIndex('createdAt', 'createdAt', { unique: false });
+        }
+
+        /* ── lyrics store (v2) ── key: lyricsKey (title|artist string) ── */
+        if (!db.objectStoreNames.contains(STORE_LYRICS)) {
+          const lyr = db.createObjectStore(STORE_LYRICS, { keyPath: 'lyricsKey' });
+          lyr.createIndex('cachedAt', 'cachedAt', { unique: false });
         }
 
         console.info('[SJrIDB] Database created / upgraded to v', DB_VERSION);
@@ -371,6 +378,54 @@ const SJrIDB = (() => {
     }));
   }
 
+  /* ═══════════════════════════════════════════════
+     LYRICS  (cached synced/plain lyrics + timing offset)
+     ═══════════════════════════════════════════════ */
+
+  /**
+   * Retrieve cached lyrics record by lyricsKey.
+   * @param {string} lyricsKey
+   * @returns {Promise<object|undefined>}
+   */
+  function getLyrics(lyricsKey) {
+    if (!lyricsKey) return Promise.resolve(undefined);
+    return open().then(db => {
+      if (!db.objectStoreNames.contains(STORE_LYRICS)) return undefined;
+      return tx(STORE_LYRICS, 'readonly', store => store.get(String(lyricsKey)));
+    });
+  }
+
+  /**
+   * Store or update a lyrics cache entry.
+   * @param {object} record  { lyricsKey, syncedLyrics, plainLyrics, instrumental, source, offsetSec, cachedAt }
+   */
+  function putLyrics(record) {
+    if (!record || !record.lyricsKey) return Promise.resolve();
+    const payload = {
+      ...record,
+      lyricsKey: String(record.lyricsKey),
+      offsetSec: typeof record.offsetSec === 'number' ? record.offsetSec : 0,
+      cachedAt: record.cachedAt || new Date().toISOString(),
+    };
+    return open().then(db => {
+      if (!db.objectStoreNames.contains(STORE_LYRICS)) return;
+      return tx(STORE_LYRICS, 'readwrite', store => store.put(payload));
+    });
+  }
+
+  /**
+   * Persist only the user's sync-offset nudge for an existing lyrics record.
+   * @param {string} lyricsKey
+   * @param {number} offsetSec
+   */
+  function updateLyricsOffset(lyricsKey, offsetSec) {
+    if (!lyricsKey) return Promise.resolve();
+    return getLyrics(lyricsKey).then(existing => {
+      if (!existing) return;
+      return putLyrics({ ...existing, offsetSec });
+    });
+  }
+
   /* ── Public API ─────────────────────────────── */
   return {
     open,
@@ -399,6 +454,11 @@ const SJrIDB = (() => {
     getPendingPlays,
     removePendingPlay,
     getPendingPlayCount,
+
+    /* Lyrics */
+    getLyrics,
+    putLyrics,
+    updateLyricsOffset,
   };
 
 })();
