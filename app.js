@@ -8,7 +8,7 @@
    Matches the SJR_BUILD_VERSION in sw.js.
    Visible in the browser console to confirm which
    version Vercel is currently serving.               */
-const SJR_BUILD_VERSION = '2026-12-11-v6-synced-lyrics';
+const SJR_BUILD_VERSION = '2026-12-12-v7-cinema-lyrics';
 console.log('SJrMusic Build:', SJR_BUILD_VERSION);
 
 /* Canonical brand emblem used across cover-art fallbacks, Media Session, and toasts */
@@ -4253,6 +4253,16 @@ async function downloadSong(url, filename, btn) {
   const offsetMinusBtn = document.getElementById('npOffsetMinus');
   const offsetResetBtn = document.getElementById('npOffsetReset');
   const offsetPlusBtn = document.getElementById('npOffsetPlus');
+  const cinemaBtn = document.getElementById('npCinemaBtn');
+  const cinemaIcon = document.getElementById('npCinemaIcon');
+  const cinemaBackdropImg = document.getElementById('npCinemaBackdropImg');
+  const cinemaArtEl = document.getElementById('npCinemaArt');
+  const cinemaTitleEl = document.getElementById('npCinemaTitle');
+  const cinemaSubEl = document.getElementById('npCinemaSub');
+  const wakeLockBtn = document.getElementById('npWakeLockBtn');
+  const wakeLockIcon = document.getElementById('npWakeLockIcon');
+  const wakeLockLabel = document.getElementById('npWakeLockLabel');
+  const jumpBtn = document.getElementById('npJumpBtn');
 
   if (!dock || !drawer || !stripBtn || !bodyEl) return;
 
@@ -4267,6 +4277,13 @@ async function downloadSong(url, filename, btn) {
   /* In-memory cache: lyricsKey -> record */
   const memCache = new Map();
 
+  const LS_WAKELOCK_KEY = 'sjrmusic_cinema_wakelock';
+  const supportsWakeLock = typeof navigator !== 'undefined' && 'wakeLock' in navigator;
+
+  function loadWakeLockPref() {
+    try { return localStorage.getItem(LS_WAKELOCK_KEY) !== 'false'; } catch { return true; }
+  }
+
   /* Current active track lyrics state */
   const state = {
     song: null,
@@ -4278,6 +4295,9 @@ async function downloadSong(url, filename, btn) {
     activeIdx: -1,
     offsetSec: 0,        /* +seconds delays lyrics later; -seconds pulls lyrics earlier */
     expanded: false,
+    cinema: false,
+    wakeLock: null,
+    wakeLockPref: loadWakeLockPref(),
     abortCtrl: null,
     syncTimer: null,
     userScrollUntil: 0,  /* timestamp until which auto-scroll yields to manual scrolling */
@@ -4829,7 +4849,158 @@ async function downloadSong(url, filename, btn) {
     }
   }
 
+  /* ── Screen Wake Lock API (keeps screen awake in Cinema Mode) ──────────── */
+
+  function syncWakeLockUI() {
+    if (!wakeLockBtn) return;
+    const showPill = state.cinema && supportsWakeLock;
+    wakeLockBtn.classList.toggle('d-none', !showPill);
+    if (!showPill) return;
+
+    const isHeld = !!state.wakeLock && !state.wakeLock.released;
+    const isEnabled = state.wakeLockPref;
+    wakeLockBtn.classList.toggle('is-awake', isEnabled && isHeld);
+    wakeLockBtn.setAttribute('aria-pressed', isEnabled ? 'true' : 'false');
+    if (wakeLockIcon) {
+      wakeLockIcon.className = isEnabled ? 'bi bi-sun-fill' : 'bi bi-moon-stars';
+    }
+    if (wakeLockLabel) {
+      wakeLockLabel.textContent = isEnabled ? (isHeld ? 'Awake' : 'Awake On') : 'Auto-Sleep';
+    }
+    wakeLockBtn.title = isEnabled
+      ? 'Screen Wake Lock active — click to allow screen sleep'
+      : 'Screen Wake Lock paused — click to keep screen awake';
+  }
+
+  async function acquireWakeLock() {
+    if (!supportsWakeLock || !state.cinema || !state.wakeLockPref) return;
+    if (document.visibilityState !== 'visible') return;
+    if (state.wakeLock && !state.wakeLock.released) { syncWakeLockUI(); return; }
+
+    try {
+      const sentinel = await navigator.wakeLock.request('screen');
+      state.wakeLock = sentinel;
+      sentinel.addEventListener('release', () => {
+        if (state.wakeLock === sentinel) state.wakeLock = null;
+        syncWakeLockUI();
+      });
+      syncWakeLockUI();
+      console.info('[Cinema] Screen Wake Lock acquired.');
+    } catch (err) {
+      console.warn('[Cinema] Screen Wake Lock unavailable:', err?.message || err);
+      syncWakeLockUI();
+    }
+  }
+
+  async function releaseWakeLock() {
+    const sentinel = state.wakeLock;
+    state.wakeLock = null;
+    if (sentinel && !sentinel.released) {
+      try { await sentinel.release(); } catch { /* ignore */ }
+      console.info('[Cinema] Screen Wake Lock released.');
+    }
+    syncWakeLockUI();
+  }
+
+  function refreshWakeLock() {
+    const shouldHold = state.cinema &&
+      state.wakeLockPref &&
+      document.visibilityState === 'visible' &&
+      state.audio &&
+      !state.audio.paused;
+
+    if (shouldHold) acquireWakeLock();
+    else releaseWakeLock();
+  }
+
+  /* ── Cinema Mode Metadata & Ambient Backdrop Sync ──────────────────────── */
+
+  function syncCinemaMeta(song) {
+    if (!song) return;
+    if (cinemaTitleEl) cinemaTitleEl.textContent = song.title || 'Unknown Title';
+    if (cinemaSubEl) {
+      const parts = [song.artist || 'Unknown Artist'];
+      if (song.album && song.album.trim()) parts.push(song.album.trim());
+      cinemaSubEl.textContent = parts.join(' • ');
+    }
+
+    const hasArt = song.songArt && song.songArt.trim() !== '' &&
+      !(song.songArt.includes('/video/upload/') && !song.songArt.match(/\.(jpg|jpeg|png|webp|gif)$/i));
+
+    if (cinemaArtEl) {
+      cinemaArtEl.onerror = () => {
+        cinemaArtEl.onerror = null;
+        cinemaArtEl.src = BRAND_LOGO_ICON;
+        if (cinemaBackdropImg) cinemaBackdropImg.style.backgroundImage = 'none';
+      };
+      cinemaArtEl.src = hasArt ? song.songArt : BRAND_LOGO_ICON;
+    }
+
+    if (cinemaBackdropImg) {
+      cinemaBackdropImg.style.backgroundImage = hasArt
+        ? `url("${song.songArt.replace(/"/g, '\\"')}")`
+        : 'none';
+    }
+  }
+
+  /* ── Expand / Collapse & Cinema Mode Controls ──────────────────────────── */
+
+  function enterCinemaMode() {
+    if (!state.expanded) expandLyrics();
+    if (state.cinema) return;
+
+    state.cinema = true;
+    dock.classList.add('np-cinema-mode');
+    document.body.classList.add('cinema-mode-open');
+
+    if (cinemaBtn) {
+      cinemaBtn.setAttribute('aria-pressed', 'true');
+      cinemaBtn.setAttribute('aria-label', 'Exit Full-Screen Cinema Mode');
+      cinemaBtn.title = 'Exit Cinema Mode';
+    }
+    if (cinemaIcon) cinemaIcon.className = 'bi bi-fullscreen-exit';
+
+    if (state.song) syncCinemaMeta(state.song);
+    syncWakeLockUI();
+    refreshWakeLock();
+
+    state.userScrollUntil = 0;
+    if (state.mode === 'synced') {
+      requestAnimationFrame(() => syncActiveLyric(true));
+      setTimeout(() => syncActiveLyric(true), 240);
+    }
+  }
+
+  function exitCinemaMode() {
+    if (!state.cinema) return;
+
+    state.cinema = false;
+    dock.classList.remove('np-cinema-mode');
+    document.body.classList.remove('cinema-mode-open');
+
+    if (cinemaBtn) {
+      cinemaBtn.setAttribute('aria-pressed', 'false');
+      cinemaBtn.setAttribute('aria-label', 'Enter Full-Screen Cinema Mode');
+      cinemaBtn.title = 'Cinema Mode (Full Screen)';
+    }
+    if (cinemaIcon) cinemaIcon.className = 'bi bi-arrows-fullscreen';
+
+    releaseWakeLock();
+
+    state.userScrollUntil = 0;
+    if (state.expanded && state.mode === 'synced') {
+      requestAnimationFrame(() => syncActiveLyric(true));
+      setTimeout(() => syncActiveLyric(true), 260);
+    }
+  }
+
+  function toggleCinemaMode() {
+    if (state.cinema) exitCinemaMode();
+    else enterCinemaMode();
+  }
+
   function collapseLyrics() {
+    if (state.cinema) exitCinemaMode();
     if (!state.expanded) return;
     state.expanded = false;
     dock.classList.remove('np-lyrics-expanded');
@@ -4896,6 +5067,8 @@ async function downloadSong(url, filename, btn) {
 
     state.song = song;
     state.audio = audio;
+    syncCinemaMeta(song);
+    refreshWakeLock();
 
     /* Same track resumed — just keep syncing without re-fetching */
     if (sameTrack) {
@@ -4984,10 +5157,20 @@ async function downloadSong(url, filename, btn) {
         if (!node.paused) return;
       }
       stopSyncLoop();
+      refreshWakeLock();
     }, 40);
   }
   document.addEventListener('pause', handlePauseOrEnd, true);
   document.addEventListener('ended', handlePauseOrEnd, true);
+
+  /* Re-acquire wake lock when tab becomes visible again in Cinema Mode */
+  document.addEventListener('visibilitychange', () => {
+    refreshWakeLock();
+  });
+
+  window.addEventListener('pagehide', () => {
+    releaseWakeLock();
+  });
 
   /* Immediate sync on audio timeupdate & seeked */
   document.addEventListener('timeupdate', (e) => {
@@ -5023,17 +5206,50 @@ async function downloadSong(url, filename, btn) {
     collapseLyrics();
   });
 
+  cinemaBtn?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    toggleCinemaMode();
+  });
+
+  wakeLockBtn?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    state.wakeLockPref = !state.wakeLockPref;
+    try { localStorage.setItem(LS_WAKELOCK_KEY, String(state.wakeLockPref)); } catch { /* quota */ }
+    refreshWakeLock();
+    syncWakeLockUI();
+  });
+
+  /* Clicking track identity while in Cinema Mode exits full screen so scrolling to card is visible */
+  jumpBtn?.addEventListener('click', () => {
+    if (state.cinema) collapseLyrics();
+  });
+
   /* Collapse when clicking anywhere outside the Floating Glass Now-Playing Dock */
   document.addEventListener('pointerdown', (e) => {
-    if (!state.expanded) return;
+    if (!state.expanded || state.cinema) return;
     if (dock.contains(e.target)) return;
     collapseLyrics();
   });
 
-  /* Escape key collapses the lyrics drawer */
+  /* Keyboard shortcuts: Escape steps out of Cinema Mode → Drawer → Compact; Space toggles play in Cinema */
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && state.expanded) {
-      collapseLyrics();
+    if (e.key === 'Escape') {
+      if (state.cinema) {
+        exitCinemaMode();
+      } else if (state.expanded) {
+        collapseLyrics();
+      }
+      return;
+    }
+
+    if (state.cinema && e.key === ' ') {
+      const tag = document.activeElement?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'BUTTON' || tag === 'A') return;
+      if (state.audio) {
+        e.preventDefault();
+        if (state.audio.paused) state.audio.play().catch(() => { });
+        else state.audio.pause();
+      }
     }
   });
 

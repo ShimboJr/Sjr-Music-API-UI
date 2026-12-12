@@ -37,11 +37,11 @@
    ===================================================== */
 
 /* ── Build identity — change both on every deploy ── */
-const SJR_BUILD_VERSION = '2026-12-11-v6-synced-lyrics';
+const SJR_BUILD_VERSION = '2026-12-12-v7-cinema-lyrics';
 console.log('[SW] SJrMusic Build:', SJR_BUILD_VERSION);
 
 /* ── Cache version — INCREMENT this on every deploy ── */
-const CACHE_VERSION = 'v6';
+const CACHE_VERSION = 'v7';
 const CACHE_NAME = `sjrmusic-${CACHE_VERSION}`;
 const API_CACHE_NAME = `sjrmusic-api-${CACHE_VERSION}`;
 const IMAGE_CACHE_NAME = `sjrmusic-img-${CACHE_VERSION}`;

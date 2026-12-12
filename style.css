@@ -2162,6 +2162,7 @@ audio.card-audio {
 
 /* ── Scrollable Lyrics Body ── */
 .np-lyrics-body {
+  position: relative;
   flex: 1;
   min-height: 0;
   overflow-y: auto;
@@ -2226,7 +2227,6 @@ audio.card-audio {
   color: #ffffff;
   font-size: 1.2rem;
   font-weight: 800;
-  transform: scale(1.025);
   text-shadow:
     0 0 24px rgba(245, 194, 73, .36),
     0 0 16px rgba(168, 85, 247, .34);
@@ -2392,6 +2392,364 @@ audio.card-audio {
   .np-nudge-value {
     padding: .2rem .4rem;
     font-size: .66rem;
+  }
+}
+
+/* ═══════════════════════════════════════════════
+   FULL-SCREEN LYRICS / CINEMA MODE + WAKE LOCK
+   ═══════════════════════════════════════════════ */
+
+body.cinema-mode-open {
+  overflow: hidden;
+}
+
+/* Hidden in compact & half-sheet drawer modes */
+.np-cinema-backdrop,
+.np-cinema-brand,
+.np-cinema-aside {
+  display: none;
+}
+
+/* Stage wrapper keeps drawer layout identical in half-sheet mode */
+.np-lyrics-stage {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+/* Cinema toggle button in lyrics header */
+.np-btn-cinema {
+  width: 30px;
+  height: 30px;
+  background: rgba(255, 255, 255, .05);
+  border: 1px solid rgba(255, 255, 255, .1);
+  color: var(--text-2);
+  font-size: .78rem;
+}
+
+.np-btn-cinema:hover {
+  color: var(--gold);
+  border-color: rgba(245, 194, 73, .42);
+  background: rgba(245, 194, 73, .12);
+}
+
+.np-btn-cinema[aria-pressed="true"] {
+  color: #0b0816;
+  background: linear-gradient(135deg, var(--gold), #e09b1a);
+  border-color: transparent;
+  box-shadow: 0 4px 16px rgba(245, 194, 73, .36);
+}
+
+/* Screen Wake Lock indicator / toggle pill */
+.np-wakelock-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: .36rem;
+  padding: .24rem .68rem;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, .06);
+  border: 1px solid rgba(255, 255, 255, .14);
+  color: var(--text-2);
+  font-family: var(--font-display);
+  font-size: .68rem;
+  font-weight: 700;
+  letter-spacing: .05em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: var(--transition);
+}
+
+.np-wakelock-pill:hover {
+  background: rgba(255, 255, 255, .12);
+  color: var(--text-1);
+}
+
+.np-wakelock-pill.is-awake {
+  background: rgba(245, 194, 73, .14);
+  border-color: rgba(245, 194, 73, .42);
+  color: var(--gold);
+  box-shadow: 0 0 16px rgba(245, 194, 73, .18);
+}
+
+/* ── Active Full-Screen Cinema Mode Container ── */
+.now-playing-dock.np-cinema-mode {
+  position: fixed;
+  top: 0;
+  left: 50%;
+  bottom: 0;
+  width: 100vw;
+  max-width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+  border-radius: 0;
+  border: none;
+  transform: translate(-50%, 0);
+  opacity: 1;
+  pointer-events: auto;
+  z-index: 9500;
+  display: flex;
+  flex-direction: column;
+  background: #07060e;
+  box-shadow: none;
+}
+
+/* Ambient Blurred Album-Art Backdrop */
+.now-playing-dock.np-cinema-mode .np-cinema-backdrop {
+  display: block;
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.np-cinema-backdrop-img {
+  position: absolute;
+  inset: -12%;
+  background-size: cover;
+  background-position: center;
+  filter: blur(72px) saturate(165%) brightness(.42);
+  transform: scale(1.16);
+  opacity: .88;
+  transition: background-image .7s ease, opacity .5s ease;
+}
+
+.np-cinema-backdrop-scrim {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse 75% 55% at 22% 20%, rgba(124, 58, 237, .26) 0%, transparent 65%),
+    radial-gradient(ellipse 60% 50% at 82% 80%, rgba(245, 194, 73, .12) 0%, transparent 65%),
+    linear-gradient(180deg, rgba(7, 6, 14, .62) 0%, rgba(7, 6, 14, .54) 55%, rgba(7, 6, 14, .88) 100%);
+}
+
+/* Lift interactive layers above ambient backdrop */
+.now-playing-dock.np-cinema-mode .np-lyrics-drawer,
+.now-playing-dock.np-cinema-mode .np-progress-track,
+.now-playing-dock.np-cinema-mode .np-inner {
+  position: relative;
+  z-index: 1;
+}
+
+.now-playing-dock.np-cinema-mode .np-lyrics-drawer {
+  flex: 1;
+  height: auto !important;
+  max-height: none !important;
+  min-height: 0;
+  opacity: 1;
+  pointer-events: auto;
+  background: transparent;
+  border-bottom-color: rgba(255, 255, 255, .08);
+}
+
+.now-playing-dock.np-cinema-mode .np-lyrics-strip {
+  display: none;
+}
+
+.now-playing-dock.np-cinema-mode .np-lyrics-header {
+  padding: calc(.95rem + env(safe-area-inset-top, 0px)) 1.5rem .85rem;
+  background: rgba(7, 6, 14, .34);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+
+.now-playing-dock.np-cinema-mode .np-cinema-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: .45rem;
+  font-family: var(--font-display);
+  font-size: .88rem;
+  color: var(--text-1);
+  margin-right: .35rem;
+}
+
+.now-playing-dock.np-cinema-mode .np-cinema-brand img {
+  border-radius: 6px;
+  display: block;
+}
+
+.now-playing-dock.np-cinema-mode .np-cinema-brand strong {
+  font-weight: 800;
+  color: var(--gold);
+}
+
+/* Cinema Lyrics Typography (Mobile & Tablet default: spacious centered stream) */
+.now-playing-dock.np-cinema-mode .np-lyrics-body.is-scrollable-lyrics {
+  padding: 18vh 1.25rem 30vh;
+}
+
+.now-playing-dock.np-cinema-mode .np-lyric-line {
+  font-size: 1.24rem;
+  line-height: 1.46;
+  padding: .56rem .9rem;
+  margin: .22rem 0;
+  color: rgba(241, 245, 249, .38);
+}
+
+.now-playing-dock.np-cinema-mode .np-lyric-line.is-past {
+  color: rgba(203, 213, 225, .24);
+}
+
+.now-playing-dock.np-cinema-mode .np-lyric-line.is-active {
+  font-size: 1.62rem;
+  color: #ffffff;
+  text-shadow:
+    0 0 34px rgba(245, 194, 73, .45),
+    0 0 22px rgba(168, 85, 247, .4);
+}
+
+.now-playing-dock.np-cinema-mode .np-lyric-plain {
+  font-size: 1.08rem;
+  line-height: 1.95;
+  max-width: 660px;
+}
+
+/* Bottom integrated Cinema transport console */
+.now-playing-dock.np-cinema-mode .np-progress-track {
+  height: 5px;
+}
+
+.now-playing-dock.np-cinema-mode .np-progress-track:hover {
+  height: 8px;
+}
+
+.now-playing-dock.np-cinema-mode .np-inner {
+  max-width: 960px;
+  width: 100%;
+  margin: 0 auto;
+  padding: .9rem 1.5rem calc(1.05rem + env(safe-area-inset-bottom, 0px));
+}
+
+.now-playing-dock.np-cinema-mode .np-btn-primary {
+  width: 48px;
+  height: 48px;
+  font-size: 1.4rem;
+}
+
+/* Desktop Cinema Split Layout (≥ 992px): Left Floating Cover Art + Right Editorial Lyrics */
+@media (min-width: 992px) {
+  .now-playing-dock.np-cinema-mode .np-lyrics-stage {
+    flex-direction: row;
+    align-items: stretch;
+    gap: 3.25rem;
+    max-width: 1220px;
+    width: 100%;
+    margin: 0 auto;
+    padding: 0 2.5rem;
+  }
+
+  .now-playing-dock.np-cinema-mode .np-cinema-aside {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    width: 330px;
+    flex-shrink: 0;
+    padding: 1.5rem 0;
+    text-align: center;
+  }
+
+  .np-cinema-art-frame {
+    position: relative;
+    width: 264px;
+    height: 264px;
+    border-radius: 24px;
+    overflow: hidden;
+    background: #130f26;
+    border: 1px solid rgba(255, 255, 255, .16);
+    box-shadow:
+      0 26px 64px rgba(0, 0, 0, .72),
+      0 0 48px rgba(124, 58, 237, .28),
+      0 0 24px rgba(245, 194, 73, .14);
+    transition: transform .45s cubic-bezier(.22, 1, .36, 1), box-shadow .45s ease;
+  }
+
+  .now-playing-dock.np-cinema-mode.np-playing .np-cinema-art-frame {
+    transform: scale(1.02);
+    box-shadow:
+      0 30px 72px rgba(0, 0, 0, .78),
+      0 0 60px rgba(124, 58, 237, .38),
+      0 0 32px rgba(245, 194, 73, .22);
+  }
+
+  .np-cinema-art {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+
+  .np-cinema-track-meta {
+    margin-top: 1.5rem;
+    max-width: 100%;
+  }
+
+  .np-cinema-title {
+    font-family: var(--font-display);
+    font-size: 1.5rem;
+    font-weight: 800;
+    letter-spacing: -.025em;
+    color: var(--text-1);
+    margin: 0 0 .35rem;
+    line-height: 1.25;
+  }
+
+  .np-cinema-sub {
+    font-size: .95rem;
+    color: var(--text-2);
+    margin: 0;
+    line-height: 1.45;
+  }
+
+  .now-playing-dock.np-cinema-mode .np-lyrics-body.is-scrollable-lyrics {
+    text-align: left;
+    padding: 24vh 1rem 36vh;
+  }
+
+  .now-playing-dock.np-cinema-mode .np-lyric-line {
+    text-align: left;
+    font-size: 1.48rem;
+    padding: .62rem 1rem;
+    transform-origin: left center;
+  }
+
+  .now-playing-dock.np-cinema-mode .np-lyric-line.is-active {
+    font-size: 1.95rem;
+    padding-left: 1.25rem;
+    background: linear-gradient(
+      90deg,
+      rgba(124, 58, 237, .2) 0%,
+      rgba(245, 194, 73, .12) 55%,
+      transparent 100%
+    );
+  }
+
+  .now-playing-dock.np-cinema-mode .np-lyric-plain {
+    text-align: left;
+    margin: 0;
+    font-size: 1.12rem;
+  }
+
+  .now-playing-dock.np-cinema-mode .np-lyrics-footer {
+    justify-content: flex-start;
+    padding-left: 1rem;
+  }
+}
+
+@media (max-width: 575.98px) {
+  .now-playing-dock.np-cinema-mode .np-lyrics-header {
+    padding: calc(.75rem + env(safe-area-inset-top, 0px)) .85rem .65rem;
+    flex-wrap: wrap;
+    row-gap: .45rem;
+  }
+
+  .now-playing-dock.np-cinema-mode .np-cinema-brand span {
+    display: none;
+  }
+
+  .now-playing-dock.np-cinema-mode .np-inner {
+    padding: .72rem .85rem calc(.85rem + env(safe-area-inset-bottom, 0px));
   }
 }
 

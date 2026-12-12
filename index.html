@@ -318,14 +318,30 @@
   <!-- ───────────── FLOATING GLASS NOW-PLAYING DOCK ───────────── -->
   <aside id="nowPlayingDock" class="now-playing-dock" aria-label="Now playing controls" aria-hidden="true">
 
-    <!-- Expandable Full Synced Lyrics Drawer (slides open to ~45vh inside the glass dock) -->
+    <!-- Dynamic ambient album-art backdrop (visible in Full-Screen Cinema Mode) -->
+    <div id="npCinemaBackdrop" class="np-cinema-backdrop" aria-hidden="true">
+      <div id="npCinemaBackdropImg" class="np-cinema-backdrop-img"></div>
+      <div class="np-cinema-backdrop-scrim"></div>
+    </div>
+
+    <!-- Expandable Full Synced Lyrics Drawer (half-screen sheet OR full-screen Cinema Mode) -->
     <div id="npLyricsDrawer" class="np-lyrics-drawer" aria-hidden="true">
       <div class="np-lyrics-header">
         <div class="np-lyrics-header-left">
+          <span class="np-cinema-brand" aria-hidden="true">
+            <img src="icons/sjr-logo-icon.svg?v=4" alt="" width="24" height="24" />
+            <span>SJr <strong>Cinema</strong></span>
+          </span>
           <span class="np-lyrics-badge" id="npLyricsBadge">
             <i class="bi bi-music-note-list" aria-hidden="true"></i>
             <span id="npLyricsStatusLabel">Lyrics</span>
           </span>
+          <!-- Screen Wake Lock status/toggle pill (shown in Cinema Mode when supported) -->
+          <button type="button" id="npWakeLockBtn" class="np-wakelock-pill d-none"
+            aria-pressed="true" title="Keep screen awake while in Cinema Mode">
+            <i class="bi bi-sun-fill" id="npWakeLockIcon" aria-hidden="true"></i>
+            <span id="npWakeLockLabel">Awake</span>
+          </button>
         </div>
 
         <div class="np-lyrics-header-right">
@@ -339,6 +355,12 @@
               title="Shift lyrics 0.5s later" aria-label="Shift lyrics 0.5 seconds later">+0.5s</button>
           </div>
 
+          <!-- Full-Screen Cinema Mode toggle -->
+          <button type="button" id="npCinemaBtn" class="np-btn np-btn-cinema"
+            aria-label="Enter Full-Screen Cinema Mode" aria-pressed="false" title="Cinema Mode (Full Screen)">
+            <i class="bi bi-arrows-fullscreen" id="npCinemaIcon"></i>
+          </button>
+
           <button type="button" id="npLyricsCollapseBtn" class="np-btn np-btn-subtle"
             aria-label="Collapse lyrics" title="Collapse lyrics">
             <i class="bi bi-chevron-down"></i>
@@ -346,11 +368,24 @@
         </div>
       </div>
 
-      <!-- Scrollable Lyrics Stage -->
-      <div id="npLyricsBody" class="np-lyrics-body" tabindex="0" aria-live="off">
-        <div class="np-lyrics-state">
-          <i class="bi bi-music-note-beamed"></i>
-          <span>Play a track to load synced lyrics</span>
+      <!-- Stage: optional side artwork column (desktop Cinema Mode) + scrollable lyrics -->
+      <div class="np-lyrics-stage">
+        <div class="np-cinema-aside" aria-hidden="true">
+          <div class="np-cinema-art-frame">
+            <img id="npCinemaArt" src="icons/sjr-logo-icon.svg?v=4" alt="" class="np-cinema-art" />
+          </div>
+          <div class="np-cinema-track-meta">
+            <h2 id="npCinemaTitle" class="np-cinema-title">Not playing</h2>
+            <p id="npCinemaSub" class="np-cinema-sub">Select a track to start listening</p>
+          </div>
+        </div>
+
+        <!-- Scrollable Lyrics Stage -->
+        <div id="npLyricsBody" class="np-lyrics-body" tabindex="0" aria-live="off">
+          <div class="np-lyrics-state">
+            <i class="bi bi-music-note-beamed"></i>
+            <span>Play a track to load synced lyrics</span>
+          </div>
         </div>
       </div>
     </div>
