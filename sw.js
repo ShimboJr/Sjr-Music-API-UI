@@ -37,11 +37,11 @@
    ===================================================== */
 
 /* ── Build identity — change both on every deploy ── */
-const SJR_BUILD_VERSION = '2026-12-12-v7-cinema-lyrics';
+const SJR_BUILD_VERSION = '2026-12-15-v8-playback-stability';
 console.log('[SW] SJrMusic Build:', SJR_BUILD_VERSION);
 
 /* ── Cache version — INCREMENT this on every deploy ── */
-const CACHE_VERSION = 'v7';
+const CACHE_VERSION = 'v8';
 const CACHE_NAME = `sjrmusic-${CACHE_VERSION}`;
 const API_CACHE_NAME = `sjrmusic-api-${CACHE_VERSION}`;
 const IMAGE_CACHE_NAME = `sjrmusic-img-${CACHE_VERSION}`;
@@ -52,6 +52,79 @@ const IMAGE_CACHE_NAME = `sjrmusic-img-${CACHE_VERSION}`;
    It is only cleared when the user explicitly removes a song from Favourites.
    ─────────────────────────────────────────────────────────────────────────── */
 const OFFLINE_FAVS_CACHE = 'sjrmusic-offline-favs';
+
+/* Fast synchronous lookup set of URLs cached in OFFLINE_FAVS_CACHE.
+   Lets non-cached audio streams bypass the SW completely (no event.respondWith),
+   preventing Android Chrome from dropping long MP3 streams if the SW sleeps. */
+const offlineFavUrls = new Set();
+let offlineFavUrlsReady = false;
+
+async function hydrateOfflineFavIndex() {
+  try {
+    const cache = await caches.open(OFFLINE_FAVS_CACHE);
+    const keys = await cache.keys();
+    offlineFavUrls.clear();
+    for (const req of keys) {
+      if (req?.url) offlineFavUrls.add(req.url);
+    }
+    offlineFavUrlsReady = true;
+  } catch (err) {
+    console.warn('[SW] Could not hydrate offline-fav index:', err?.message || err);
+  }
+}
+
+/* Hydrate immediately when SW script evaluates (including after idle wake) */
+hydrateOfflineFavIndex();
+
+/**
+ * Serves a cached audio Response with full HTTP Range (206 Partial Content)
+ * support so seeking and mid-track resume work cleanly on Android & iOS.
+ */
+async function serveCachedAudioWithRange(request, cachedResponse) {
+  const rangeHeader = request.headers.get('range');
+  if (!rangeHeader) return cachedResponse;
+
+  try {
+    const buf = await cachedResponse.arrayBuffer();
+    const total = buf.byteLength;
+    const match = /^bytes=(\d*)-(\d*)$/i.exec(rangeHeader.trim());
+    if (!match || total === 0) return cachedResponse;
+
+    let start = match[1] === '' ? 0 : parseInt(match[1], 10);
+    let end = match[2] === '' ? total - 1 : parseInt(match[2], 10);
+
+    if (match[1] === '' && match[2] !== '') {
+      /* Suffix range: bytes=-N (last N bytes) */
+      const suffix = parseInt(match[2], 10);
+      start = Math.max(0, total - suffix);
+      end = total - 1;
+    }
+
+    if (isNaN(start) || isNaN(end) || start > end || start >= total) {
+      return new Response(null, {
+        status: 416,
+        headers: { 'Content-Range': `bytes */${total}` },
+      });
+    }
+
+    end = Math.min(end, total - 1);
+    const chunk = buf.slice(start, end + 1);
+    const headers = new Headers(cachedResponse.headers);
+    headers.set('Content-Range', `bytes ${start}-${end}/${total}`);
+    headers.set('Content-Length', String(chunk.byteLength));
+    headers.set('Accept-Ranges', 'bytes');
+    if (!headers.has('Content-Type')) headers.set('Content-Type', 'audio/mpeg');
+
+    return new Response(chunk, {
+      status: 206,
+      statusText: 'Partial Content',
+      headers,
+    });
+  } catch (err) {
+    console.warn('[SW] Range slice failed, returning full cached audio:', err?.message || err);
+    return cachedResponse;
+  }
+}
 
 /* ── Updatable app shell files ────────────────────────
    These use Network-First so they are always refreshed
@@ -186,6 +259,7 @@ self.addEventListener('activate', (event) => {
       }
 
       /* Take control of all open clients immediately */
+      await hydrateOfflineFavIndex();
       await self.clients.claim();
       console.info('[SW] Activated — controlling all clients. Build:', SJR_BUILD_VERSION);
 
@@ -215,20 +289,34 @@ self.addEventListener('fetch', (event) => {
     return; /* browser default behaviour */
   }
 
-  /* ── Offline Favourites audio cache — checked BEFORE bypass patterns ──────
-     If this audio URL has been cached for offline favourites playback, serve
-     it from cache immediately — no network needed, even if offline.          */
+  /* ── Audio & Bypass Patterns ──────────────────────────────────────────────
+     CRITICAL FOR ANDROID STREAMING STABILITY:
+     If this audio URL is NOT saved in OFFLINE_FAVS_CACHE, return immediately
+     WITHOUT calling event.respondWith(). Routing live MP3 byte-range streams
+     through the SW causes Android Chrome to drop streams mid-song if the SW
+     idles/restarts in the background.
+     Only intercept when the URL is genuinely cached for offline playback (or
+     briefly while the index is hydrating on a cold SW wake).                */
   if (BYPASS_PATTERNS.some(pattern => pattern.test(request.url))) {
-    /* Before bypassing, check the offline-favs cache for this audio URL */
+    if (offlineFavUrlsReady && !offlineFavUrls.has(request.url)) {
+      return; /* 100% native browser streaming — zero SW overhead */
+    }
+
     event.respondWith(
-      caches.open(OFFLINE_FAVS_CACHE).then(cache => cache.match(request)).then(cached => {
-        if (cached) {
-          console.info('[SW] Serving offline-fav audio from cache:', request.url);
-          return cached;
+      (async () => {
+        try {
+          const cache = await caches.open(OFFLINE_FAVS_CACHE);
+          const cached = await cache.match(request.url);
+          if (cached) {
+            offlineFavUrls.add(request.url);
+            console.info('[SW] Serving offline-fav audio from cache:', request.url);
+            return await serveCachedAudioWithRange(request, cached);
+          }
+        } catch (err) {
+          console.warn('[SW] Offline-fav lookup error:', err?.message || err);
         }
-        /* Not in offline-favs cache — pass through to network as normal */
         return fetch(request);
-      }).catch(() => fetch(request))
+      })()
     );
     return;
   }
@@ -534,6 +622,7 @@ self.addEventListener('message', (event) => {
           /* Check if already cached — avoids a redundant network fetch */
           const existing = await cache.match(audioUrl);
           if (existing) {
+            offlineFavUrls.add(audioUrl);
             console.info('[SW] CACHE_FAV_AUDIO — already cached:', audioUrl);
             event.source?.postMessage({ type: 'FAV_AUDIO_CACHED', url: audioUrl, ok: true, alreadyCached: true });
             return; /* ← return, NOT break — break is illegal inside a function */
@@ -546,6 +635,7 @@ self.addEventListener('message', (event) => {
 
           /* Store the full audio response in the dedicated offline-favs cache */
           await cache.put(audioUrl, response.clone());
+          offlineFavUrls.add(audioUrl);
 
           console.info('[SW] CACHE_FAV_AUDIO — stored successfully:', audioUrl);
           event.source?.postMessage({ type: 'FAV_AUDIO_CACHED', url: audioUrl, ok: true });
@@ -569,6 +659,7 @@ self.addEventListener('message', (event) => {
         try {
           const cache = await caches.open(OFFLINE_FAVS_CACHE);
           const deleted = await cache.delete(audioUrl);
+          offlineFavUrls.delete(audioUrl);
           console.info('[SW] REMOVE_FAV_AUDIO —', deleted ? 'deleted' : 'not found (already gone):', audioUrl);
           event.source?.postMessage({ type: 'FAV_AUDIO_REMOVED', url: audioUrl, ok: true });
         } catch (err) {

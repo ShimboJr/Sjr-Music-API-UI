@@ -8,7 +8,7 @@
    Matches the SJR_BUILD_VERSION in sw.js.
    Visible in the browser console to confirm which
    version Vercel is currently serving.               */
-const SJR_BUILD_VERSION = '2026-12-12-v7-cinema-lyrics';
+const SJR_BUILD_VERSION = '2026-12-15-v8-playback-stability';
 console.log('SJrMusic Build:', SJR_BUILD_VERSION);
 
 /* Canonical brand emblem used across cover-art fallbacks, Media Session, and toasts */
@@ -169,7 +169,7 @@ window.addEventListener('DOMContentLoaded', () => {
       const card = playOverlay.closest('.song-card');
       const audio = card?.querySelector('audio.card-audio');
       if (audio) {
-        if (audio.paused) audio.play().catch(err => console.warn('[CardPlay] blocked:', err));
+        if (audio.paused) resumeOrPlayAudio(audio);
         else audio.pause();
       }
       return;
@@ -230,7 +230,7 @@ window.addEventListener('DOMContentLoaded', () => {
       const card = playOverlay.closest('.song-card');
       const audio = card?.querySelector('audio.card-audio');
       if (audio) {
-        if (audio.paused) audio.play().catch(err => console.warn('[CardPlay] blocked:', err));
+        if (audio.paused) resumeOrPlayAudio(audio);
         else audio.pause();
       }
       return;
@@ -849,6 +849,220 @@ let activeCrossfadePair = null;
  */
 let _stoppingAtQueueEnd = false;
 
+/* ── Audio Buffer Memory Management & Mid-Track Stream Recovery ────────────
+ * Fixes two Android Chrome mobile streaming bugs:
+ *  1. Accumulating 30–50 loaded <audio> elements during long Shuffle queues
+ *     causes Android Chrome to evict active media pipelines under memory
+ *     pressure, stopping playback abruptly mid-track.
+ *  2. When a mobile 4G stream drops/stalls or Android evicts the decoder,
+ *     tapping Play implicitly reloads the <audio> element from 0:00 instead
+ *     of continuing from where it stopped.
+ * ──────────────────────────────────────────────────────────────────────── */
+
+const MAX_STREAM_RETRIES = 3;
+const STALL_WATCHDOG_MS = 8500;
+
+/** Lazily returns per-<audio> recovery & resume tracking state. */
+function getAudioResumeState(audio) {
+  if (!audio._sjrResume) {
+    audio._sjrResume = {
+      lastGoodTime: 0,
+      interruptedAt: null,
+      wasPlaying: false,
+      retryCount: 0,
+      stallTimer: null,
+      retryTimer: null,
+      recovering: false,
+      resettingBuffer: false,
+      progressAnchorTime: 0,
+    };
+  }
+  return audio._sjrResume;
+}
+
+/** Clears timers and resets saved resume position (for intentional restarts / track switches). */
+function resetAudioResumeState(audio) {
+  if (!audio) return;
+  const st = getAudioResumeState(audio);
+  if (st.stallTimer) { clearTimeout(st.stallTimer); st.stallTimer = null; }
+  if (st.retryTimer) { clearTimeout(st.retryTimer); st.retryTimer = null; }
+  st.lastGoodTime = 0;
+  st.interruptedAt = null;
+  st.wasPlaying = false;
+  st.retryCount = 0;
+  st.recovering = false;
+  st.progressAnchorTime = 0;
+}
+
+/** Clears only pending stall/retry timers on an audio node. */
+function clearAudioWatchdogs(audio) {
+  if (!audio || !audio._sjrResume) return;
+  const st = audio._sjrResume;
+  if (st.stallTimer) { clearTimeout(st.stallTimer); st.stallTimer = null; }
+  if (st.retryTimer) { clearTimeout(st.retryTimer); st.retryTimer = null; }
+}
+
+/**
+ * Releases a finished/inactive <audio> element's decoded media buffer from RAM
+ * while preserving its <source> URL so it can still be replayed later on demand.
+ * Also restores volume = 1 (clears muted icon left by crossfade fade-out).
+ */
+function releaseAudioBuffer(audio) {
+  if (!audio || !audio.paused) return;
+  if (activeCrossfadePair && (activeCrossfadePair.from === audio || activeCrossfadePair.to === audio)) return;
+  if (pbState.nodes[pbState.index] === audio) return;
+
+  const st = getAudioResumeState(audio);
+  resetAudioResumeState(audio);
+  audio.volume = 1;
+  audio.preload = 'none';
+
+  /* Only flush if the element actually holds loaded media resources */
+  if (audio.readyState === HTMLMediaElement.HAVE_NOTHING && audio.networkState === HTMLMediaElement.NETWORK_EMPTY) {
+    return;
+  }
+
+  const sourceEl = audio.querySelector('source');
+  const originalSrc = audio.dataset.audioSrc || sourceEl?.getAttribute('src') || audio.currentSrc || '';
+  if (!originalSrc) return;
+  audio.dataset.audioSrc = originalSrc;
+
+  st.resettingBuffer = true;
+  try {
+    if (sourceEl) sourceEl.removeAttribute('src');
+    audio.removeAttribute('src');
+    audio.load(); /* instructs Chromium to release the WebMediaPlayer / demuxer buffer */
+    if (sourceEl) sourceEl.setAttribute('src', originalSrc);
+  } catch { /* non-fatal */ } finally {
+    setTimeout(() => { st.resettingBuffer = false; }, 120);
+  }
+}
+
+/**
+ * Keeps at most the active track, the next preloaded track, and any in-flight
+ * crossfade pair loaded in RAM — frees all other idle <audio> decoders.
+ */
+function pruneInactiveAudioBuffers(activeAudio, nextAudio) {
+  for (const node of globalAudioRegistry) {
+    if (!node || !node.paused) continue;
+    if (node === activeAudio || node === nextAudio) continue;
+    if (activeCrossfadePair && (activeCrossfadePair.from === node || activeCrossfadePair.to === node)) continue;
+    if (node.readyState > HTMLMediaElement.HAVE_NOTHING || node.preload === 'auto') {
+      releaseAudioBuffer(node);
+    }
+  }
+}
+
+/**
+ * Safely seeks an audio element to `targetTime` once metadata is ready.
+ */
+function applyResumeSeek(audio, targetTime, shouldAutoPlay) {
+  if (!audio || !isFinite(targetTime) || targetTime <= 0.5) return;
+
+  const st = getAudioResumeState(audio);
+  let sought = false;
+  const doSeek = () => {
+    if (sought) return;
+    sought = true;
+    audio.removeEventListener('loadedmetadata', doSeek);
+    audio.removeEventListener('canplay', doSeek);
+    const dur = isFinite(audio.duration) && audio.duration > 1 ? audio.duration : Infinity;
+    const clamped = Math.min(targetTime, Math.max(0, dur - 0.75));
+    if (clamped > 0.5) {
+      _beginIntentionalTransition();
+      try { audio.currentTime = clamped; } catch { /* ignore */ }
+    }
+    st.interruptedAt = null;
+    st.recovering = false;
+    if (shouldAutoPlay && audio.paused) {
+      audio.play().catch(err => console.warn('[Recovery] resume play blocked:', err));
+    }
+  };
+
+  if (audio.readyState >= HTMLMediaElement.HAVE_METADATA) {
+    doSeek();
+  } else {
+    audio.addEventListener('loadedmetadata', doSeek, { once: true });
+    audio.addEventListener('canplay', doSeek, { once: true });
+  }
+}
+
+/**
+ * Reloads an errored/stalled/evicted <audio> node and restores playback
+ * cleanly at `targetTime` instead of resetting to 0:00.
+ */
+function recoverAudioAt(audio, targetTime, shouldAutoPlay = true) {
+  if (!audio) return;
+  const st = getAudioResumeState(audio);
+  clearAudioWatchdogs(audio);
+
+  const sourceEl = audio.querySelector('source');
+  const savedSrc = audio.dataset.audioSrc || sourceEl?.getAttribute('src') || '';
+  if (sourceEl && savedSrc && !sourceEl.getAttribute('src')) {
+    sourceEl.setAttribute('src', savedSrc);
+  }
+
+  st.recovering = true;
+  st.interruptedAt = targetTime;
+  _beginIntentionalTransition();
+
+  console.info(
+    `[Recovery] Reloading interrupted track at ${targetTime.toFixed(1)}s`,
+    `(attempt ${st.retryCount}/${MAX_STREAM_RETRIES})`
+  );
+
+  const onReady = () => {
+    audio.removeEventListener('loadedmetadata', onReady);
+    audio.removeEventListener('canplay', onReady);
+    applyResumeSeek(audio, targetTime, shouldAutoPlay);
+  };
+
+  audio.addEventListener('loadedmetadata', onReady, { once: true });
+  audio.addEventListener('canplay', onReady, { once: true });
+  audio.preload = 'auto';
+  audio.volume = 1;
+  audio.load();
+}
+
+/**
+ * Unified Play / Resume helper for card Play overlays, Floating Dock, and
+ * Media Session controls.  If the track was interrupted/errored/evicted
+ * mid-song, reloads and resumes from its saved position instead of 0:00.
+ */
+function resumeOrPlayAudio(audio) {
+  if (!audio) return Promise.resolve();
+  const st = getAudioResumeState(audio);
+  const restorePos = st.interruptedAt != null ? st.interruptedAt : st.lastGoodTime;
+
+  /* If the element is in an error/evicted state and has a valid mid-song position, recover cleanly */
+  if (restorePos > 3 && (audio.error || audio.readyState === HTMLMediaElement.HAVE_NOTHING || st.interruptedAt != null)) {
+    st.retryCount = 0;
+    st.wasPlaying = true;
+    recoverAudioAt(audio, restorePos, true);
+    return Promise.resolve();
+  }
+
+  return audio.play().catch(err => {
+    console.warn('[Playback] play() failed:', err);
+    if (restorePos > 3) {
+      st.retryCount = 0;
+      recoverAudioAt(audio, restorePos, true);
+    }
+  });
+}
+
+/* Auto-recover an active interrupted stream when mobile connectivity returns */
+window.addEventListener('online', () => {
+  const active = pbState.nodes[pbState.index];
+  if (!active) return;
+  const st = getAudioResumeState(active);
+  if (st.wasPlaying && st.interruptedAt != null && active.paused && !active.ended) {
+    st.retryCount = 0;
+    console.info(`[Recovery] Network restored — resuming track at ${st.interruptedAt.toFixed(1)}s.`);
+    recoverAudioAt(active, st.interruptedAt, true);
+  }
+});
+
 /**
  * Registers a batch of <audio> nodes from one section into the global
  * registry and wires three behaviours:
@@ -1106,6 +1320,29 @@ function wireAudioAutoplay(audioNodes, songs = []) {
       preloadScheduled = false;
       audio.volume = 1;
 
+      /* ── Mid-song resume protection & buffer pruning ─────────────────── */
+      const st = getAudioResumeState(audio);
+      clearAudioWatchdogs(audio);
+      st.wasPlaying = true;
+
+      /* If Android Chrome silently reloaded/evicted an interrupted track and
+         reset currentTime to 0 when the user tapped Play, jump straight back
+         to the saved mid-song position instead of restarting from 0:00. */
+      const savedResumePos = st.interruptedAt != null ? st.interruptedAt : st.lastGoodTime;
+      if (!st.recovering && savedResumePos > 3 && audio.currentTime < 1.5) {
+        console.info(`[Recovery] Restoring interrupted position ${savedResumePos.toFixed(1)}s on play.`);
+        applyResumeSeek(audio, savedResumePos, false);
+      } else {
+        st.interruptedAt = null;
+      }
+
+      /* Release buffered decoders from old finished tracks to avoid Android RAM eviction */
+      let nextPlayable = null;
+      for (let n = idx + 1; n < audioNodes.length; n++) {
+        if (audioNodes[n]) { nextPlayable = audioNodes[n]; break; }
+      }
+      pruneInactiveAudioBuffers(audio, nextPlayable);
+
       /* ── Deferred preload: wait until this track has enough data ──
          'canplaythrough' fires when the browser estimates it can play
          to the end of the file without stopping to buffer.  Only then
@@ -1116,6 +1353,94 @@ function wireAudioAutoplay(audioNodes, songs = []) {
       });
     });
 
+    /* ── Track manual seeks so scrubbing to 0:00 is always respected ── */
+    audio.addEventListener('seeked', () => {
+      const st = getAudioResumeState(audio);
+      if (st.recovering || st.resettingBuffer) return;
+      st.lastGoodTime = audio.currentTime;
+      st.progressAnchorTime = audio.currentTime;
+      st.interruptedAt = null;
+    });
+
+    /* ── Stall / Waiting watchdog — recover silent 4G freezes mid-track ── */
+    function armStallWatchdog(reason) {
+      const st = getAudioResumeState(audio);
+      if (st.resettingBuffer || st.recovering || audio.paused || audio.ended) return;
+      if (audio !== pbState.nodes[pbState.index]) return;
+      if (st.stallTimer) return; /* already armed */
+
+      const stalledAt = Math.max(audio.currentTime || 0, st.lastGoodTime || 0);
+      st.stallTimer = setTimeout(() => {
+        st.stallTimer = null;
+        if (audio.paused || audio.ended || audio !== pbState.nodes[pbState.index]) return;
+        /* Only recover if playback truly did not advance */
+        if (Math.abs(audio.currentTime - stalledAt) > 0.4) return;
+        if (!navigator.onLine) {
+          st.interruptedAt = Math.max(stalledAt, st.lastGoodTime);
+          return;
+        }
+        if (st.retryCount < MAX_STREAM_RETRIES) {
+          st.retryCount++;
+          console.warn(`[Recovery] Audio ${reason} at ${stalledAt.toFixed(1)}s — auto-recovering…`);
+          recoverAudioAt(audio, Math.max(stalledAt, st.lastGoodTime), true);
+        } else {
+          st.interruptedAt = Math.max(stalledAt, st.lastGoodTime);
+        }
+      }, STALL_WATCHDOG_MS);
+    }
+
+    audio.addEventListener('stalled', () => armStallWatchdog('stalled'));
+    audio.addEventListener('waiting', () => armStallWatchdog('waiting'));
+
+    audio.addEventListener('playing', () => {
+      const st = getAudioResumeState(audio);
+      clearAudioWatchdogs(audio);
+      st.recovering = false;
+    });
+
+    /* ── Network / Media error recovery ── */
+    audio.addEventListener('error', () => {
+      const st = getAudioResumeState(audio);
+      if (st.resettingBuffer) return; /* ignore synthetic flush from releaseAudioBuffer */
+
+      clearAudioWatchdogs(audio);
+      const resumeAt = Math.max(audio.currentTime || 0, st.lastGoodTime || 0);
+      if (resumeAt > 2) st.interruptedAt = resumeAt;
+
+      console.warn('[Playback] Audio error event', {
+        title: songs[idx]?.title,
+        code: audio.error?.code,
+        resumeAt: resumeAt.toFixed(1),
+        retryCount: st.retryCount,
+      });
+
+      if (
+        audio === pbState.nodes[pbState.index] &&
+        st.wasPlaying &&
+        navigator.onLine &&
+        st.retryCount < MAX_STREAM_RETRIES
+      ) {
+        st.retryCount++;
+        const delayMs = 1200 * st.retryCount;
+        st.retryTimer = setTimeout(() => {
+          st.retryTimer = null;
+          if (audio === pbState.nodes[pbState.index] && st.wasPlaying) {
+            recoverAudioAt(audio, resumeAt, true);
+          }
+        }, delayMs);
+      }
+    });
+
+    /* ── Eviction / unexpected source reset detection ── */
+    audio.addEventListener('emptied', () => {
+      const st = getAudioResumeState(audio);
+      if (st.resettingBuffer || st.recovering) return;
+      if (st.lastGoodTime > 3 && !audio.ended) {
+        st.interruptedAt = st.lastGoodTime;
+        console.warn(`[Recovery] Media pipeline emptied mid-track — preserved resume position ${st.lastGoodTime.toFixed(1)}s.`);
+      }
+    });
+
     /* ────────────────────────────────────────────────
        'pause' event
        Clear the now-playing indicator, but NOT if this audio is the
@@ -1123,6 +1448,13 @@ function wireAudioAutoplay(audioNodes, songs = []) {
        by the browser when it reaches the end of the file.
     ──────────────────────────────────────────────── */
     audio.addEventListener('pause', () => {
+      const st = getAudioResumeState(audio);
+      clearAudioWatchdogs(audio);
+      if (!st.recovering && !audio.error && !audio.ended) {
+        if (audio.currentTime > 0.5) st.lastGoodTime = audio.currentTime;
+        st.wasPlaying = false;
+      }
+
       /* ── Bug 2 fix: suppress flicker during intentional transitions ──────
          If a programmatic next/prev/seek operation triggered this pause as a
          side-effect, do NOT update playbackState to 'paused' — the incoming
@@ -1194,7 +1526,27 @@ function wireAudioAutoplay(audioNodes, songs = []) {
     ──────────────────────────────────────────────── */
     audio.addEventListener('timeupdate', () => {
       /* ── Keep lock-screen seek bar accurate while playing ── */
-      if (!audio.paused) _syncPositionState(audio);
+      if (!audio.paused) {
+        _syncPositionState(audio);
+
+        /* Record valid mid-track playback position & clear stall watchdogs */
+        const st = getAudioResumeState(audio);
+        if (
+          !st.recovering &&
+          isFinite(audio.currentTime) &&
+          audio.currentTime > 0.5 &&
+          (!isFinite(audio.duration) || audio.currentTime < audio.duration - 2)
+        ) {
+          if (Math.abs(audio.currentTime - st.lastGoodTime) > 0.2) {
+            clearAudioWatchdogs(audio);
+          }
+          st.lastGoodTime = audio.currentTime;
+          if (Math.abs(audio.currentTime - st.progressAnchorTime) >= 2) {
+            st.retryCount = 0;
+            st.progressAnchorTime = audio.currentTime;
+          }
+        }
+      }
 
       if (crossfadeTriggered) return;
       if (!audio.duration || !isFinite(audio.duration)) return;
@@ -1275,6 +1627,7 @@ function wireAudioAutoplay(audioNodes, songs = []) {
       scrollToCard(nextAudio);
 
       /* Start next track silently — it's already buffered */
+      resetAudioResumeState(nextAudio);
       nextAudio.volume = 0;
       nextAudio.currentTime = 0;
       nextAudio.play().catch(err => console.warn('[Crossfade] Autoplay blocked:', err));
@@ -1324,6 +1677,9 @@ function wireAudioAutoplay(audioNodes, songs = []) {
         }
       }
 
+      /* Track completed naturally — clear saved mid-track resume position */
+      resetAudioResumeState(audio);
+
       /* Stop the heartbeat — a new one will start if the next track pauses */
       _stopMediaSessionHeartbeat();
 
@@ -1331,6 +1687,8 @@ function wireAudioAutoplay(audioNodes, songs = []) {
         if (PLAYBACK_DEBUG) {
           console.debug('[Playback] ended — crossfade already handled transition, skipping playNextSong()');
         }
+        /* Free the finished track's RAM buffer & restore its volume/speaker icon */
+        setTimeout(() => releaseAudioBuffer(audio), 250);
         return; /* crossfade handled the transition */
       }
 
@@ -1620,6 +1978,7 @@ function playSongByIndex(idx) {
   /* Update index first so pbState is already correct when the synchronous
      'play' event fires (behaviour varies across browser engines) */
   pbState.index = idx;
+  resetAudioResumeState(audio);
   audio.volume = 1;
   /* Initialise loading for preload="none" elements that haven't started yet */
   if (audio.readyState < HTMLMediaElement.HAVE_METADATA) audio.load();
@@ -1747,6 +2106,7 @@ function playPreviousSong() {
 
   /* Standard '>3 s played → restart' behaviour (Spotify / Apple Music) */
   if (current && current.currentTime > 3) {
+    resetAudioResumeState(current);
     current.currentTime = 0;
     /* Only resume if it was already playing — don't force-play a paused track */
     if (!current.paused) {
@@ -1766,6 +2126,7 @@ function playPreviousSong() {
      If the song is paused (e.g. user pressed Prev after the queue stopped at
      the end and then pressed Prev to go back), restart it so they can hear it. */
   if (current) {
+    resetAudioResumeState(current);
     current.currentTime = 0;
     /* Resume only if it was already playing; if it was paused at end-of-queue,
        start it so the user gets feedback that they are at the first song. */
@@ -1823,7 +2184,7 @@ function initMediaSession() {
   navigator.mediaSession.setActionHandler('play', async () => {
     const audio = pbState.nodes[pbState.index];
     if (audio) {
-      try { await audio.play(); } catch { /* autoplay blocked — ignore */ }
+      try { await resumeOrPlayAudio(audio); } catch { /* autoplay blocked — ignore */ }
     }
   });
 
@@ -4160,7 +4521,7 @@ async function downloadSong(url, filename, btn) {
     const audio = getActiveAudio();
     if (!audio) return;
     if (audio.paused) {
-      audio.play().catch(err => console.warn('[Dock] play blocked:', err));
+      resumeOrPlayAudio(audio);
     } else {
       audio.pause();
     }
